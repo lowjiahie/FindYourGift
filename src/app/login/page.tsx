@@ -1,0 +1,85 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { errorText, supabase } from "@/lib/supabase";
+import { Button, Card, Field, Snow } from "@/components/ui";
+
+export default function LoginPage() {
+  const router = useRouter();
+  const [step, setStep] = useState<"email" | "code">("email");
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function sendCode(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const { error } = await supabase().auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true } });
+    setBusy(false);
+    if (error) setError(errorText(error));
+    else setStep("code");
+  }
+
+  async function verify(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const { error } = await supabase().auth.verifyOtp({ email: email.trim(), token: code.trim(), type: "email" });
+    setBusy(false);
+    if (error) setError("That code didn't work. Check the latest email, or send a new code.");
+    else router.replace("/");
+  }
+
+  return (
+    <main className="relative mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-7 p-6">
+      <Snow />
+      <div className="relative flex flex-col items-center gap-3 text-center">
+        <TreeArt />
+        <h1 className="font-serif text-4xl font-bold">FindYourGift</h1>
+        <p className="max-w-xs text-cream/80">A Secret Santa treasure hunt. Everyone hides a gift, everyone hunts for one.</p>
+      </div>
+
+      <Card className="relative">
+        {step === "email" ? (
+          <form onSubmit={sendCode} className="flex flex-col gap-3">
+            <label htmlFor="email" className="text-sm font-semibold">Your email</label>
+            <Field id="email" type="email" required autoComplete="email" inputMode="email" value={email}
+              onChange={(e) => setEmail(e.target.value)} placeholder="the one your invite went to" />
+            <Button disabled={busy}>{busy ? "Sending…" : "Email me a code"}</Button>
+          </form>
+        ) : (
+          <form onSubmit={verify} className="flex flex-col gap-3">
+            <label htmlFor="code" className="text-sm font-semibold">Enter the 6-digit code sent to {email}</label>
+            <Field id="code" required inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} placeholder="123456"
+              className="text-center text-2xl tracking-[0.4em]" />
+            <Button disabled={busy || code.length < 6}>{busy ? "Checking…" : "Join the party"}</Button>
+            <button type="button" onClick={() => { setStep("email"); setCode(""); }} className="min-h-11 text-sm font-semibold text-pine underline">
+              Wrong email or no code? Start again
+            </button>
+          </form>
+        )}
+        {error && <p role="alert" className="mt-3 text-sm font-semibold text-berry-dark">{error}</p>}
+      </Card>
+      <p className="relative text-center text-sm text-cream/70">You stay signed in on this phone. No passwords.</p>
+    </main>
+  );
+}
+
+function TreeArt() {
+  return (
+    <svg width="96" height="114" viewBox="0 0 112 132" aria-hidden="true">
+      <path d="M56 6 L60 15 L70 16 L62 22 L65 32 L56 26 L47 32 L50 22 L42 16 L52 15 Z" fill="#D4A64A" />
+      <path d="M56 30 L86 70 L72 70 L96 104 L16 104 L40 70 L26 70 Z" fill="#1E6B4F" />
+      <path d="M56 30 L86 70 L72 70 L96 104 L56 104 Z" fill="#185A42" />
+      <rect x="49" y="104" width="14" height="18" rx="2" fill="#6B4A2B" />
+      <circle cx="46" cy="62" r="5" fill="#C8102E" />
+      <circle cx="68" cy="84" r="5" fill="#D4A64A" />
+      <circle cx="38" cy="92" r="5" fill="#FFF8EC" />
+      <circle cx="78" cy="96" r="4" fill="#C8102E" />
+    </svg>
+  );
+}

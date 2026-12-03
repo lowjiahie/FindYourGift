@@ -1,0 +1,82 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { errorText, supabase } from "@/lib/supabase";
+import { num } from "@/lib/format";
+import { Button, Icon } from "@/components/ui";
+
+type Rescue = { number: number; name: string; tag_code: string; note: string | null; hint2: string | null; hint3: string | null; spot_photo_path: string | null; level: number; found_at: string | null };
+
+/** Everything about the gift a hunter is looking for. Blocked for the host's own number. */
+export function RescuePanel({ number, onClose, onChanged }: { number: number; onClose: () => void; onChanged: () => void }) {
+  const [data, setData] = useState<Rescue | null>(null);
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [hint, setHint] = useState("");
+  const [info, setInfo] = useState<string | null>(null);
+
+  useEffect(() => {
+    const sb = supabase();
+    sb.rpc("host_rescue", { p_number: number }).then(async ({ data, error }) => {
+      if (error) return setErr(errorText(error));
+      const r = data as Rescue;
+      setData(r);
+      if (r.spot_photo_path) {
+        const s = await sb.storage.from("spots").createSignedUrl(r.spot_photo_path, 600);
+        setPhoto(s.data?.signedUrl ?? null);
+      }
+    });
+  }, [number]);
+
+  async function sendHint(e: React.FormEvent) {
+    e.preventDefault();
+    const { error } = await supabase().rpc("host_send_hint", { p_number: number, p_body: hint });
+    setInfo(error ? errorText(error) : "Sent. It shows in their chat from \"Host\".");
+    if (!error) setHint("");
+  }
+  async function unlock() {
+    const { error } = await supabase().rpc("host_unlock_next", { p_number: number });
+    setInfo(error ? errorText(error) : "Next hint unlocked.");
+    onChanged();
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#04100c]/80 p-4" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={`Rescue ${num(number)}`} onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[90dvh] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-3xl bg-cream p-6 text-ink">
+        <div className="flex items-center justify-between">
+          <h2 className="font-serif text-2xl font-bold">Rescue {num(number)}{data ? ` · ${data.name}` : ""}</h2>
+          <button aria-label="Close" onClick={onClose} className="flex h-11 w-11 items-center justify-center"><Icon name="x" /></button>
+        </div>
+        {err && <p role="alert" className="rounded-xl bg-berry/10 p-3 font-semibold text-berry-dark">{err}</p>}
+        {data && (
+          <>
+            <div className="sticky-note px-4 pb-3 pt-5">
+              <p className="font-hand text-2xl leading-tight">{data.note ?? "No sticky note written yet."}</p>
+            </div>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm">
+              <dt className="font-semibold">Hint 2</dt><dd>{data.hint2 ?? "–"}</dd>
+              <dt className="font-semibold">Hint 3</dt><dd>{data.hint3 ?? "–"}</dd>
+              <dt className="font-semibold">Tag code</dt><dd className="font-mono">{data.tag_code}</dd>
+              <dt className="font-semibold">Unlocked</dt><dd>{data.level}/3{data.found_at ? " · already found" : ""}</dd>
+            </dl>
+            {photo ? (
+              // eslint-disable-next-line @next/next/no-img-element -- signed storage URL
+              <img src={photo} alt="Hiding spot" className="max-h-72 w-full rounded-xl object-cover" />
+            ) : (
+              <p className="text-sm text-ink-soft">No hiding-spot photo.</p>
+            )}
+            <form onSubmit={sendHint} className="flex flex-col gap-2">
+              <label htmlFor="godhint" className="text-sm font-semibold">Send a host hint</label>
+              <textarea id="godhint" rows={2} value={hint} onChange={(e) => setHint(e.target.value)} maxLength={500}
+                className="rounded-xl border-[1.5px] border-[#c9bfae] bg-white p-3" placeholder="Try the room with the piano." />
+              <Button disabled={!hint.trim()}>Send hint</Button>
+            </form>
+            {data.level < 3 && <Button variant="line" onClick={unlock}>Unlock their next hint now</Button>}
+            {info && <p className="text-sm font-semibold">{info}</p>}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

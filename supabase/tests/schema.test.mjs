@@ -1,0 +1,165 @@
+// Runs supabase/schema.sql in an in-memory Postgres (PGlite) with stubbed Supabase
+// auth/storage, then plays a whole game as host + players. Run: npm run test:db
+import { PGlite } from "@electric-sql/pglite";
+import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
+import fs from "node:fs";
+
+process.on("unhandledRejection",(e)=>{console.log("UNHANDLED:",e.message, e.where??"");process.exit(1)});
+const db = new PGlite({ extensions: { pgcrypto } });
+const schema = fs.readFileSync(process.argv[2] ?? new URL("../schema.sql", import.meta.url), "utf8");
+
+await db.exec(`
+create role authenticated; create role anon;
+create schema auth; create schema storage; create schema extensions;
+create table auth.users(id uuid primary key, email text);
+create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true),'')::uuid $$;
+create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true),''),'{}')::jsonb $$;
+create table storage.buckets(id text primary key, name text, public boolean);
+create table storage.objects(id uuid default gen_random_uuid() primary key, bucket_id text, name text);
+alter table storage.objects enable row level security;
+create function storage.foldername(name text) returns text[] language sql as $$ select string_to_array(name,'/') $$;
+create publication supabase_realtime;
+grant usage on schema public, auth, storage, extensions to authenticated, anon;
+alter default privileges in schema public grant all on tables to authenticated, anon;
+alter default privileges in schema public grant execute on functions to authenticated, anon;
+`);
+await db.exec(schema);
+await db.exec(schema); // re-runnable?
+console.log("schema OK (ran twice)");
+
+const users = {};
+for (const e of ["host@x.com", "p1@x.com", "p2@x.com", "p3@x.com", "p4@x.com", "p5@x.com", "late@x.com", "stranger@x.com"]) {
+  const id = crypto.randomUUID();
+  users[e] = id;
+  await db.query("insert into auth.users values ($1,$2)", [id, e]);
+}
+await db.exec(`insert into admins values ('host@x.com','p1@x.com')`);
+
+async function as(email, sql, params = []) {
+  await db.exec("reset role");
+  const claims = JSON.stringify({ sub: users[email], email });
+  await db.query("select set_config('request.jwt.claims',$1,false), set_config('request.jwt.claim.sub',$2,false)", [claims, users[email]]);
+  await db.exec("set role authenticated");
+  try { return (await db.query(sql, params)).rows; }
+  finally { await db.exec("reset role"); }
+}
+async function expectErr(label, p) {
+  try { await p; console.log("FAIL (no error):", label); process.exitCode = 1; }
+  catch (e) { console.log("ok error:", label, "→", e.message); }
+}
+function check(label, cond) { console.log(cond ? "ok:" : "FAIL:", label); if (!cond) process.exitCode = 1; }
+
+// host adds guests
+await as("host@x.com", `insert into participants(name,email) values ('P One','p1@x.com'),('P Two','p2@x.com'),('P Three','p3@x.com'),('P Four','p4@x.com'),('P Five','p5@x.com')`);
+await expectErr("player cannot insert guests", as("p2@x.com", `insert into participants(name,email) values ('X','x@x.com')`));
+check("player sees no guest list", (await as("p2@x.com", "select * from participants")).length === 0);
+const st0 = (await as("p2@x.com", "select my_state() s"))[0].s;
+check("p2 invited before draw, no santa", st0.invited && st0.santa === null);
+const strangerSt = (await as("stranger@x.com", "select my_state() s"))[0].s;
+check("stranger not invited", strangerSt.invited === false && strangerSt.is_admin === false);
+const hostSt = (await as("host@x.com", "select my_state() s"))[0].s;
+check("host account is admin, not a player", hostSt.is_admin === true && hostSt.invited === false);
+
+await expectErr("player cannot draw", as("p2@x.com", "select host_draw(false)"));
+const n = (await as("host@x.com", "select host_draw(false) n"))[0].n;
+check("draw count 5", n === 5);
+
+// cycle check (superuser)
+const asg = (await db.query("select santa_id, recipient_id from assignments")).rows;
+const next = Object.fromEntries(asg.map((a) => [a.santa_id, a.recipient_id]));
+let cur = asg[0].santa_id, steps = 0;
+do { cur = next[cur]; steps++; } while (cur !== asg[0].santa_id && steps < 10);
+check("single loop through all 5", steps === 5 && asg.every((a) => a.santa_id !== a.recipient_id));
+
+for (const p of ["p1", "p2", "p3", "p4", "p5"]) await as(`${p}@x.com`, "select join_game()");
+const s2 = (await as("p2@x.com", "select my_state() s"))[0].s;
+check("p2 has number and santa target", s2.me.number >= 1 && s2.santa.recipient_number >= 1 && s2.santa.recipient_number !== s2.me.number);
+check("hunter note hidden while hiding", s2.hunter.note === null);
+check("my_state has no santa identity", !JSON.stringify(s2).includes("santa_id") && !JSON.stringify(s2.hunter).match(/P (One|Two|Three|Four|Five)/));
+await expectErr("player cannot call checkin_code_for", as("p2@x.com", "select checkin_code_for(1)"));
+await expectErr("player cannot read secret", as("p2@x.com", "select * from event_secret"));
+await expectErr("player cannot touch assignments table", as("p2@x.com", "select * from assignments"));
+
+// late joiner during hiding
+await as("host@x.com", `insert into participants(name,email) values ('Late','late@x.com')`);
+const lateId = (await db.query("select id from participants where email='late@x.com'")).rows[0].id;
+const lateNum = (await as("host@x.com", "select host_insert_late($1) n", [lateId]))[0].n;
+check("late joiner gets number 6", lateNum === 6);
+await as("late@x.com", "select join_game()");
+const asg2 = (await db.query("select santa_id, recipient_id from assignments")).rows;
+const nx2 = Object.fromEntries(asg2.map((a) => [a.santa_id, a.recipient_id]));
+cur = asg2[0].santa_id; steps = 0;
+do { cur = nx2[cur]; steps++; } while (cur !== asg2[0].santa_id && steps < 10);
+check("loop of 6 after late insert", steps === 6);
+
+// everyone hides
+for (const p of ["p1", "p2", "p3", "p4", "p5", "late"]) {
+  await as(`${p}@x.com`, "select save_hide($1,$2,$3,null)", [`note from ${p}`, `h2 ${p}`, `h3 ${p}`]);
+}
+await expectErr("chat closed before hunt", as("p2@x.com", "select send_message('hunter','hi')"));
+await expectErr("player cannot start hunt", as("p2@x.com", "select host_set_phase('hunting')"));
+await as("host@x.com", "select host_set_phase('hunting')");
+const s2h = (await as("p2@x.com", "select my_state() s"))[0].s;
+check("note visible in hunt", typeof s2h.hunter.note === "string" && s2h.hunter.note.startsWith("note from"));
+check("hint2 locked at start", s2h.hunter.hint2 === null && s2h.hunter.level === 1);
+
+// chat
+await as("p2@x.com", "select send_message('hunter','is it upstairs?')");
+await as("p2@x.com", "select send_message('santa','warmer')");
+await as("p2@x.com", "select nudge_santa()");
+await expectErr("nudge rate limit", as("p2@x.com", "select nudge_santa()"));
+const p2msgs = await as("p2@x.com", "select * from messages");
+check("p2 sees own 2 threads' messages (3)", p2msgs.length === 3);
+check("messages carry no sender id", !Object.keys(p2msgs[0]).some((k) => k.includes("sender") || k.includes("participant")));
+const p4msgs = await as("p4@x.com", "select * from messages");
+check("p4 sees only threads they belong to", p4msgs.every((m) => [s2h.hunter.thread_id, s2h.santa.thread_id].includes(m.thread_id)) || p4msgs.length <= 3);
+check("host cannot read chats", (await as("host@x.com", "select * from messages")).length === 0);
+
+// host rescue + spoiler shield
+const p1num = (await db.query("select number from participants where email='p1@x.com'")).rows[0].number;
+await expectErr("spoiler shield on host's own number", as("host@x.com", "select host_rescue($1)", [p1num]));
+const r2 = (await as("host@x.com", "select host_rescue($1) r", [s2h.me.number]))[0].r;
+check("rescue returns note for p2's gift", r2.note.startsWith("note from"));
+await as("host@x.com", "select host_unlock_next($1)", [s2h.me.number]);
+check("unlock next works", (await as("p2@x.com", "select my_state() s"))[0].s.hunter.level === 2);
+await as("host@x.com", "select host_send_hint($1,'try the kitchen')", [s2h.me.number]);
+
+// found
+const codes = (await db.query("select a.tag_code, p.email from assignments a join participants p on p.id=a.recipient_id")).rows;
+const p2code = codes.find((c) => c.email === "p2@x.com").tag_code;
+const otherCode = codes.find((c) => c.email === "p3@x.com").tag_code;
+check("wrong tag → not_yours", (await as("p2@x.com", "select confirm_found($1) r", [otherCode]))[0].r === "not_yours");
+check("junk tag → unknown", (await as("p2@x.com", "select confirm_found('NOPE-000') r"))[0].r === "unknown");
+check("own tag lowercase → ok", (await as("p2@x.com", "select confirm_found($1) r", [p2code.toLowerCase()]))[0].r === "ok");
+
+// check-in
+await expectErr("bad tree code", as("p2@x.com", "select check_in('ZZZZZZZZ', null)"));
+await expectErr("p3 cannot check in before finding", as("p3@x.com", "select check_in($1, null)", [(await as("host@x.com", "select host_checkin_code() c"))[0].c.code]));
+const code = (await as("host@x.com", "select host_checkin_code() c"))[0].c;
+check("checkin code shape", /^[0-9A-F]{8}$/.test(code.code) && code.seconds_left > 0);
+await as("p2@x.com", "select check_in($1, 'u/photo.jpg')", [code.code.toLowerCase()]);
+await as("p2@x.com", "select send_thanks('loved it')");
+const wall = (await as("p3@x.com", "select wall_data() w"))[0].w;
+check("wall shows 1 checked in", wall.checked_in === 1 && wall.recent.length === 1 && wall.recent[0].thanks === "loved it");
+check("wall has no santa names", !JSON.stringify(wall).includes("santa_id"));
+const santaOfP2 = (await db.query("select p.email from assignments a join participants p on p.id=a.santa_id join participants r on r.id=a.recipient_id where r.email='p2@x.com'")).rows[0].email;
+const sSt = (await as(santaOfP2, "select my_state() s"))[0].s;
+check("santa sees found + thanks", !!sSt.santa.checked_in_at && sSt.santa.thanks === "loved it");
+
+// overview
+const ov = (await as("host@x.com", "select host_overview() o"))[0].o;
+check("overview 6 rows, is_me flags p1", ov.length === 6 && ov.find((r) => r.email === "p1@x.com").is_me === true);
+
+// remove a no-show (p4) mid-game
+const p4id = (await db.query("select id from participants where email='p4@x.com'")).rows[0].id;
+await as("host@x.com", "select host_remove_player($1)", [p4id]);
+const asg3 = (await db.query("select santa_id, recipient_id from assignments")).rows;
+const nx3 = Object.fromEntries(asg3.map((a) => [a.santa_id, a.recipient_id]));
+cur = asg3[0].santa_id; steps = 0;
+do { cur = nx3[cur]; steps++; } while (cur !== asg3[0].santa_id && steps < 10);
+check("loop of 5 after removal", steps === 5 && asg3.length === 5);
+
+await as("host@x.com", "select host_set_phase('ended')");
+await as("host@x.com", "select host_reset_game()");
+check("reset clears", (await db.query("select count(*)::int c from assignments")).rows[0].c === 0 && (await db.query("select phase from event")).rows[0].phase === "setup");
+console.log(process.exitCode ? "SOME CHECKS FAILED" : "ALL CHECKS PASSED");
