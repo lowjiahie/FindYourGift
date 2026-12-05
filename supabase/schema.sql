@@ -54,6 +54,8 @@ create table if not exists public.participants (
   joined_at  timestamptz,
   created_at timestamptz not null default now()
 );
+-- What this player would like to receive. Only their Santa is shown it.
+alter table public.participants add column if not exists wish text;
 
 -- One row per gift: santa → recipient. `id` is the opaque chat thread id.
 create table if not exists public.assignments (
@@ -157,11 +159,17 @@ begin
   return current_pid() is not null;
 end $$;
 
+-- The only thing a signed-out visitor may read: the title on the login screen.
+create or replace function public.event_title() returns text
+language sql stable security definer set search_path = public as $$
+  select name from event where id = 1;
+$$;
+
 create or replace function public.my_state() returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
   me participants; e event; out_g assignments; in_g assignments;
-  r_num int; lvl int; hunting boolean;
+  r_num int; r_wish text; lvl int; hunting boolean;
 begin
   perform join_game();
   select * into e from event where id = 1;
@@ -173,7 +181,7 @@ begin
 
   select * into out_g from assignments where santa_id = me.id;
   select * into in_g  from assignments where recipient_id = me.id;
-  select number into r_num from participants where id = out_g.recipient_id;
+  select number, wish into r_num, r_wish from participants where id = out_g.recipient_id;
   hunting := e.phase in ('hunting', 'ended');
   lvl := case when in_g.id is null then 1 else hint_level(in_g) end;
 
@@ -185,10 +193,11 @@ begin
       'name', e.name, 'area', e.area, 'budget', e.budget, 'phase', e.phase,
       'hunt_started_at', e.hunt_started_at,
       'hint2_after_min', e.hint2_after_min, 'hint3_after_min', e.hint3_after_min),
-    'me', jsonb_build_object('name', me.name, 'number', me.number),
+    'me', jsonb_build_object('name', me.name, 'number', me.number, 'wish', me.wish),
     'santa', case when out_g.id is null then null else jsonb_build_object(
       'thread_id', out_g.id,
       'recipient_number', r_num,
+      'recipient_wish', r_wish,
       'tag_code', out_g.tag_code,
       'note', out_g.note, 'hint2', out_g.hint2, 'hint3', out_g.hint3,
       'has_spot_photo', out_g.spot_photo_path is not null,
@@ -210,6 +219,18 @@ begin
   );
 end $$;
 
+-- Open from the draw until the hunt starts, while Santas are still shopping.
+create or replace function public.save_wish(p_wish text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if (select phase from event where id = 1) <> 'hiding' then
+    raise exception 'Wishes can only be changed between the draw and the hunt';
+  end if;
+  update participants set wish = nullif(left(trim(coalesce(p_wish, '')), 300), '')
+   where id = current_pid();
+  if not found then raise exception 'You are not on the guest list'; end if;
+end $$;
+
 create or replace function public.save_hide(p_note text, p_hint2 text, p_hint3 text, p_spot_path text)
 returns void language plpgsql security definer set search_path = public as $$
 declare ph text;
@@ -217,6 +238,10 @@ begin
   select phase into ph from event where id = 1;
   if ph not in ('hiding', 'hunting') then raise exception 'Hiding is closed'; end if;
   if coalesce(trim(p_note), '') = '' then raise exception 'The sticky note cannot be empty'; end if;
+  if p_spot_path is not null and not exists (
+    select 1 from storage.objects where bucket_id = 'spots' and name = p_spot_path
+      and (storage.foldername(name))[1] = auth.uid()::text
+  ) then raise exception 'Upload your own hiding-spot photo first'; end if;
   update assignments set
     note = left(trim(p_note), 400),
     hint2 = nullif(left(trim(coalesce(p_hint2, '')), 300), ''),
@@ -233,7 +258,7 @@ language plpgsql security definer set search_path = public as $$
 declare t uuid; ph text;
 begin
   select phase into ph from event where id = 1;
-  if ph not in ('hunting', 'ended') then raise exception 'Chat opens when the hunt starts'; end if;
+  if ph <> 'hunting' then raise exception 'Chat is only open during the hunt'; end if;
   if coalesce(trim(p_body), '') = '' then return; end if;
   if p_as = 'santa' then select id into t from assignments where santa_id = current_pid();
   elsif p_as = 'hunter' then select id into t from assignments where recipient_id = current_pid();
@@ -246,6 +271,9 @@ create or replace function public.nudge_santa() returns void
 language plpgsql security definer set search_path = public as $$
 declare t uuid;
 begin
+  if (select phase from event where id = 1) <> 'hunting' then
+    raise exception 'Nudges are only available during the hunt';
+  end if;
   select id into t from assignments where recipient_id = current_pid();
   if t is null then raise exception 'No gift for you yet'; end if;
   if exists (select 1 from messages where thread_id = t and role = 'system'
@@ -273,6 +301,13 @@ create or replace function public.check_in(p_code text, p_photo_path text) retur
 language plpgsql security definer set search_path = public as $$
 declare win bigint := floor(extract(epoch from now()) / 30); c text := upper(trim(coalesce(p_code, '')));
 begin
+  if (select phase from event where id = 1) <> 'hunting' then
+    raise exception 'Check-in is only open during the hunt';
+  end if;
+  if p_photo_path is not null and not exists (
+    select 1 from storage.objects where bucket_id = 'checkins' and name = p_photo_path
+      and (storage.foldername(name))[1] = auth.uid()::text
+  ) then raise exception 'Upload your own check-in photo first'; end if;
   -- The QR changes every 30 s; a scanned code stays valid for 5 minutes so there is
   -- time to take the photo, but it cannot be reused from home later.
   if not exists (select 1 from generate_series(0, 9) k where checkin_code_for(win - k) = c) then
@@ -303,6 +338,9 @@ language plpgsql security definer set search_path = public as $$
 declare e event;
 begin
   if auth.uid() is null then raise exception 'Sign in first'; end if;
+  if not is_admin() and not exists (
+    select 1 from participants where lower(email) = lower(auth.jwt() ->> 'email')
+  ) then raise exception 'You are not on the guest list'; end if;
   select * into e from event where id = 1;
   return jsonb_build_object(
     'event', jsonb_build_object('name', e.name, 'phase', e.phase, 'hunt_started_at', e.hunt_started_at,
@@ -373,8 +411,8 @@ begin
   n := coalesce(array_length(ids, 1), 0);
   if n < 3 then raise exception 'You need at least 3 players'; end if;
 
-  delete from assignments;
-  update participants set number = null;
+  delete from assignments where id is not null;  -- Supabase requires a WHERE clause
+  update participants set number = null where id is not null;
   update participants p set number = s.num
     from (select id, row_number() over (order by random()) as num from participants) s
    where p.id = s.id;
@@ -403,10 +441,20 @@ create or replace function public.host_reset_game() returns void
 language plpgsql security definer set search_path = public as $$
 begin
   perform require_admin();
-  delete from messages;
-  delete from assignments;
-  update participants set number = null;
+  delete from messages where id is not null;  -- Supabase requires a WHERE clause
+  delete from assignments where id is not null;  -- Supabase requires a WHERE clause
+  update participants set number = null, wish = null where id is not null;
   update event set phase = 'setup', hunt_started_at = null, updated_at = now() where id = 1;
+end $$;
+
+-- Every gift tag for bulk printing: recipient number and code, never the Santa.
+create or replace function public.host_tags() returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  perform require_admin();
+  return coalesce((
+    select jsonb_agg(jsonb_build_object('number', p.number, 'tag_code', a.tag_code) order by p.number)
+    from assignments a join participants p on p.id = a.recipient_id), '[]'::jsonb);
 end $$;
 
 -- Rescue data for the gift a given number is hunting. Blocked for the host's own number.
@@ -423,7 +471,8 @@ begin
   end if;
   select * into a from assignments where recipient_id = p.id;
   return jsonb_build_object('number', p_number, 'name', p.name, 'tag_code', a.tag_code,
-    'note', a.note, 'hint2', a.hint2, 'hint3', a.hint3, 'spot_photo_path', a.spot_photo_path,
+    'note', a.note, 'hint2', a.hint2, 'hint3', a.hint3, 'has_spot_photo', a.spot_photo_path is not null,
+    'photo_ref', case when a.spot_photo_path is not null then a.id end,
     'level', hint_level(a), 'found_at', a.found_at);
 end $$;
 
@@ -468,7 +517,13 @@ begin
       raise exception 'Too few players left in the loop to remove this one';
     end if;
     delete from assignments where id = a_out.id;
-    update assignments set recipient_id = a_out.recipient_id where id = a_in.id;
+    -- The physical gift stays, but the new hunter must not inherit the previous
+    -- hunter's conversation, check-in photo, progress or thank-you note.
+    delete from messages where thread_id = a_in.id;
+    update assignments set recipient_id = a_out.recipient_id,
+      found_at = null, checked_in_at = null, checkin_photo_path = null,
+      thanks = null, bonus_level = 0
+    where id = a_in.id;
     select number into b_num from participants where id = a_out.recipient_id;
     insert into messages (thread_id, role, body)
     values (a_in.id, 'system', 'Change of plan: your hunter is now #' || lpad(b_num::text, 2, '0')
@@ -491,7 +546,11 @@ begin
   if a.id is null then raise exception 'Run the draw first'; end if;
   select coalesce(max(number), 0) + 1 into new_num from participants;
   update participants set number = new_num where id = p_id;
-  update assignments set recipient_id = p_id where id = a.id;            -- A → X
+  delete from messages where thread_id = a.id;
+  update assignments set recipient_id = p_id,                          -- A → X
+    found_at = null, checked_in_at = null, checkin_photo_path = null,
+    thanks = null, bonus_level = 0
+  where id = a.id;
   insert into assignments (santa_id, recipient_id, tag_code)
   values (p_id, a.recipient_id, new_tag_code());                         -- X → B
   insert into messages (thread_id, role, body)
@@ -537,15 +596,17 @@ revoke all on public.assignments, public.admins, public.event_secret from anon, 
 
 revoke execute on all functions in schema public from public, anon;
 grant execute on function
-  public.my_state(), public.join_game(), public.save_hide(text, text, text, text),
+  public.my_state(), public.join_game(), public.save_wish(text), public.save_hide(text, text, text, text),
   public.send_message(text, text), public.nudge_santa(), public.confirm_found(text),
   public.check_in(text, text), public.send_thanks(text), public.wall_data(),
   public.is_admin(), public.can_read_thread(uuid),
   public.host_overview(), public.host_draw(boolean), public.host_set_phase(text),
   public.host_reset_game(), public.host_rescue(int), public.host_send_hint(int, text),
   public.host_unlock_next(int), public.host_mark(int, text), public.host_remove_player(uuid),
-  public.host_insert_late(uuid), public.host_checkin_code()
+  public.host_insert_late(uuid), public.host_checkin_code(), public.host_tags()
 to authenticated;
+
+grant execute on function public.event_title() to anon, authenticated;
 
 -- Supabase grants every new function to `authenticated` by default.
 -- These helpers must only run inside the functions above.
@@ -570,8 +631,11 @@ drop policy if exists "upload own spot photo" on storage.objects;
 create policy "upload own spot photo" on storage.objects for insert to authenticated
   with check (bucket_id = 'spots' and (storage.foldername(name))[1] = auth.uid()::text);
 drop policy if exists "host reads spot photos" on storage.objects;
-create policy "host reads spot photos" on storage.objects for select to authenticated
-  using (bucket_id = 'spots' and (public.is_admin() or (storage.foldername(name))[1] = auth.uid()::text));
+drop policy if exists "read own spot photos" on storage.objects;
+create policy "read own spot photos" on storage.objects for select to authenticated
+  using (bucket_id = 'spots' and (storage.foldername(name))[1] = auth.uid()::text);
+-- Host rescue photos go through /api/rescue-photo, which checks the spoiler
+-- shield and streams the image without exposing its uploader's path or ID.
 drop policy if exists "upload own checkin photo" on storage.objects;
 create policy "upload own checkin photo" on storage.objects for insert to authenticated
   with check (bucket_id = 'checkins' and (storage.foldername(name))[1] = auth.uid()::text);

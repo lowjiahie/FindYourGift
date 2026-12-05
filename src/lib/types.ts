@@ -13,6 +13,7 @@ export type EventInfo = {
 export type SantaJob = {
   thread_id: string;
   recipient_number: number;
+  recipient_wish?: string | null;
   tag_code: string;
   note: string | null;
   hint2: string | null;
@@ -42,7 +43,7 @@ export type MyState = {
   is_admin: boolean;
   now?: string;
   event: EventInfo;
-  me?: { name: string; number: number | null };
+  me?: { name: string; number: number | null; wish?: string | null };
   santa?: SantaJob | null;
   hunter?: HunterJob | null;
 };

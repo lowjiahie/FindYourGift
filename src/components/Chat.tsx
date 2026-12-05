@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { errorText, supabase } from "@/lib/supabase";
+import { createMessageSync } from "@/lib/chat-sync";
 import { Icon } from "./ui";
 
 type Msg = { id: number; role: "santa" | "hunter" | "host" | "system"; body: string; created_at: string };
@@ -27,28 +28,50 @@ export function Chat({ threadId, as, otherLabel, meLabel, enabled, disabledText 
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [draft, setDraft] = useState("");
   const [err, setErr] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const sb = supabase();
     let live = true;
-    sb.from("messages").select("id, role, body, created_at").eq("thread_id", threadId).order("created_at")
-      .then(({ data }) => live && data && setMsgs(data as Msg[]));
+    const sync = createMessageSync<Msg>(async (after) => {
+      const { data, error } = await sb.from("messages").select("id, role, body, created_at")
+        .eq("thread_id", threadId).gt("id", after).order("id").limit(200);
+      if (error) throw error;
+      return data as Msg[];
+    }, setMsgs, (error) => setSyncError(error ? errorText(error) : null));
     const ch = sb
       .channel(`thread-${threadId}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `thread_id=eq.${threadId}` }, (p) => {
         const m = p.new as Msg;
-        setMsgs((cur) => (cur.some((x) => x.id === m.id) ? cur : [...cur, m]));
+        if (!live) return;
+        sync.add([m]);
         if (m.role !== as && "vibrate" in navigator) navigator.vibrate?.(120);
       })
-      .subscribe();
+      .subscribe((status) => { if (status === "SUBSCRIBED") void sync.refresh(); });
+    const refresh = () => { void sync.refresh(); };
+    const visible = () => { if (document.visibilityState === "visible") refresh(); };
+    refresh();
+    const poll = setInterval(refresh, 8000);
+    window.addEventListener("online", refresh);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", visible);
     return () => {
       live = false;
+      sync.stop();
+      clearInterval(poll);
+      window.removeEventListener("online", refresh);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", visible);
       sb.removeChannel(ch);
     };
   }, [threadId, as]);
 
-  useEffect(() => endRef.current?.scrollIntoView({ block: "nearest" }), [msgs.length]);
+  // Braces matter: newer browsers return a Promise from scrollIntoView, and an
+  // effect must not return anything except a cleanup function.
+  useEffect(() => {
+    if (msgs.length) endRef.current?.scrollIntoView({ block: "nearest" });
+  }, [msgs.length]);
 
   async function send(text: string) {
     const body = text.trim();
@@ -103,7 +126,7 @@ export function Chat({ threadId, as, otherLabel, meLabel, enabled, disabledText 
               <Icon name="send" size={20} />
             </button>
           </form>
-          {err && <p role="alert" className="text-sm text-[#ffc2cc]">{err}</p>}
+          {(err || syncError) && <p role="alert" className="text-sm text-[#ffc2cc]">{err || syncError}</p>}
         </>
       )}
     </section>

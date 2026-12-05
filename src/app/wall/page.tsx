@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/lib/useAuth";
 import { checkinPhotoUrl, supabase } from "@/lib/supabase";
@@ -55,6 +56,9 @@ export default function WallPage() {
   return (
     <main className="grid min-h-dvh grid-cols-1 gap-10 p-10 lg:grid-cols-[360px_minmax(0,1fr)_320px]">
       <section className="flex flex-col gap-7">
+        <Link href="/host" className="flex min-h-11 items-center self-start rounded-xl border-[1.5px] border-cream/35 bg-cream/5 px-4 text-sm font-semibold hover:bg-cream/15">
+          ← Host dashboard
+        </Link>
         <div>
           <p className="text-sm font-bold uppercase tracking-[0.12em] text-gold">Live from the tree</p>
           <h1 className="font-serif text-5xl font-bold leading-tight">{wall.event.name}</h1>
@@ -130,13 +134,15 @@ export default function WallPage() {
         <div className="mt-auto flex flex-col gap-3">
           <h2 className="font-serif text-3xl font-bold">Awards so far</h2>
           <Award title="Fastest finder" value={wall.fastest ? `${wall.fastest.name.split(" ")[0]} ${num(wall.fastest.number)} · ${clock(wall.fastest.seconds)}` : "Up for grabs"} />
-          <Award title="Still hidden" value={`${wall.total - wall.found} gifts`} />
-          <Award title="Most clues sent" value={wall.most_clues ? `The Santa of ${num(wall.most_clues.hunter_number)} · ${wall.most_clues.count} messages` : "Nobody yet"} />
+          <Award title="Still hidden" value={plural(wall.total - wall.found, "gift")} />
+          <Award title="Most clues sent" value={wall.most_clues ? `The Santa of ${num(wall.most_clues.hunter_number)} · ${plural(wall.most_clues.count, "message")}` : "Nobody yet"} />
         </div>
       </section>
     </main>
   );
 }
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function Award({ title, value }: { title: string; value: string }) {
   return (

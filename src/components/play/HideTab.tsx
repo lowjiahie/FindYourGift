@@ -24,32 +24,38 @@ export function HideTab({ state, now, refresh }: { state: MyState; now: number; 
   return (
     <>
       <div>
-        <Eyebrow>You are Santa for {R} · identity hidden</Eyebrow>
-        <h1 className="mt-1 font-serif text-3xl font-bold">{santa.hidden_at ? "Guide your hunter" : "Hide the gift"}</h1>
+        <Eyebrow>You send to {R} · your name stays hidden</Eyebrow>
+        <h1 className="font-serif text-3xl font-bold">{santa.hidden_at ? `Help ${R} find it` : `Hide your gift for ${R}`}</h1>
       </div>
 
-      <section className="flex items-center gap-3.5 rounded-2xl bg-cream p-3.5 text-ink">
-        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border-2 border-pine bg-white text-pine"><Icon name="qr" size={38} /></div>
+      <section className="border-l-2 border-gold pl-3">
+        <h2 className="text-[13px] font-semibold text-gold">{R}&apos;s wish</h2>
+        <p className="mt-1 whitespace-pre-wrap break-words text-[15px] leading-snug">
+          {santa.recipient_wish ?? (phase === "hiding" ? `${R} hasn't written a wish yet. Check back before you shop.` : "No wish was written. Surprise them!")}
+        </p>
+      </section>
+
+      <section className="flex items-center gap-3 border-t border-cream/15 pt-4">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-cream text-pine"><Icon name="qr" size={28} /></div>
         <div className="flex-1">
-          <p className="font-serif text-xl font-bold">{R} · {santa.tag_code}</p>
-          <p className="text-[13px] leading-snug text-ink-soft">Print this tag or write it on the gift. Your hunter scans it to prove they found the right one.</p>
+          <p className="text-lg font-semibold tracking-wide">{R} · {santa.tag_code}</p>
+          <p className="text-[13px] leading-snug text-cream/70">Stick this on the gift you bought for {R}. {R} scans it to prove they found the right one.</p>
         </div>
       </section>
       <Link href="/play/tag" className="-mt-2 inline-flex min-h-11 items-center gap-2 self-start text-sm font-semibold text-gold underline">
-        <Icon name="print" size={18} /> Print the gift tag
+        <Icon name="print" size={18} /> Print the tag for {R}&apos;s gift
       </Link>
 
       {phase === "setup" ? null : showForm ? (
         <HideForm state={state} onSaved={async () => { setEditing(false); await refresh(); }} onCancel={santa.hidden_at ? () => setEditing(false) : undefined} />
       ) : (
         <>
-          <div className="flex items-center gap-3 rounded-2xl bg-cream/5 p-3.5">
-            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-cream font-bold text-pine">?</div>
+          <div className="flex items-center gap-3 border-y border-cream/15 py-3">
             <div className="flex-1">
               <p className="font-bold">Hunter {R}</p>
               <p className="text-[13px] text-cream/75">{hunterStatus(state, now)}</p>
             </div>
-            {phase === "hunting" && <span className="rounded-full bg-gold/15 px-3 py-1.5 text-[13px] font-semibold text-gold">Hint {santa.hunter_level}/3</span>}
+            {phase === "hunting" && <span className="text-sm font-semibold text-gold">Hint {santa.hunter_level}/3</span>}
           </div>
           <div className="sticky-note rotate-1 px-5 pb-5 pt-6">
             <p className="font-hand text-2xl leading-tight">{santa.note}</p>
@@ -143,7 +149,7 @@ function HideForm({ state, onSaved, onCancel }: { state: MyState; onSaved: () =>
       <section className="flex flex-col gap-2.5">
         <h2 className="text-base font-bold">3 · Photo of the hiding spot</h2>
         <p className="text-sm text-cream/80">Only the host sees it, to rescue a hunter who is truly stuck.</p>
-        <label className="flex min-h-[52px] cursor-pointer items-center justify-center gap-2 rounded-2xl border-[1.5px] border-cream/40 px-4 font-semibold hover:bg-cream/10">
+        <label className="flex min-h-[52px] cursor-pointer items-center justify-center gap-2 rounded-lg border border-cream/30 px-4 font-semibold hover:bg-cream/10">
           <Icon name="camera" size={20} />
           {photo ? `Photo ready: ${photo.name.slice(0, 24)}` : santa.has_spot_photo ? "Replace the photo" : "Add photo"}
           <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />

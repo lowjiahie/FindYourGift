@@ -5,7 +5,7 @@ import { errorText, supabase } from "@/lib/supabase";
 import { num } from "@/lib/format";
 import { Button, Icon } from "@/components/ui";
 
-type Rescue = { number: number; name: string; tag_code: string; note: string | null; hint2: string | null; hint3: string | null; spot_photo_path: string | null; level: number; found_at: string | null };
+type Rescue = { number: number; name: string; tag_code: string; note: string | null; hint2: string | null; hint3: string | null; has_spot_photo: boolean; level: number; found_at: string | null };
 
 /** Everything about the gift a hunter is looking for. Blocked for the host's own number. */
 export function RescuePanel({ number, onClose, onChanged }: { number: number; onClose: () => void; onChanged: () => void }) {
@@ -17,15 +17,35 @@ export function RescuePanel({ number, onClose, onChanged }: { number: number; on
 
   useEffect(() => {
     const sb = supabase();
+    const controller = new AbortController();
+    let photoUrl: string | null = null;
     sb.rpc("host_rescue", { p_number: number }).then(async ({ data, error }) => {
+      if (controller.signal.aborted) return;
       if (error) return setErr(errorText(error));
       const r = data as Rescue;
       setData(r);
-      if (r.spot_photo_path) {
-        const s = await sb.storage.from("spots").createSignedUrl(r.spot_photo_path, 600);
-        setPhoto(s.data?.signedUrl ?? null);
+      if (r.has_spot_photo) {
+        try {
+          const { data: auth } = await sb.auth.getSession();
+          const response = await fetch(`/api/rescue-photo?number=${number}`, {
+            headers: { Authorization: `Bearer ${auth.session?.access_token}` },
+            signal: controller.signal,
+            cache: "no-store",
+          });
+          if (!response.ok) throw new Error("Could not load the rescue photo. Try reopening this panel.");
+          const blob = await response.blob();
+          if (controller.signal.aborted) return;
+          photoUrl = URL.createObjectURL(blob);
+          setPhoto(photoUrl);
+        } catch (e) {
+          if (!controller.signal.aborted) setErr(errorText(e));
+        }
       }
     });
+    return () => {
+      controller.abort();
+      if (photoUrl) URL.revokeObjectURL(photoUrl);
+    };
   }, [number]);
 
   async function sendHint(e: React.FormEvent) {

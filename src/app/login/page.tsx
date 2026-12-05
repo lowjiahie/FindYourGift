@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { errorText, supabase } from "@/lib/supabase";
-import { Button, Card, Field, Snow } from "@/components/ui";
+import { Button, Field, Snow } from "@/components/ui";
+import { Lights } from "@/components/Festive";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -12,6 +13,17 @@ export default function LoginPage() {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [title, setTitle] = useState("Christmas Gift Hunt");
+
+  useEffect(() => {
+    // Signed-out visitors may read only the event's name.
+    supabase().rpc("event_title").then(({ data }) => {
+      if (data) {
+        setTitle(data as string);
+        document.title = data as string;
+      }
+    });
+  }, []);
 
   async function sendCode(e: React.FormEvent) {
     e.preventDefault();
@@ -29,20 +41,26 @@ export default function LoginPage() {
     setError(null);
     const { error } = await supabase().auth.verifyOtp({ email: email.trim(), token: code.trim(), type: "email" });
     setBusy(false);
-    if (error) setError("That code didn't work. Check the latest email, or send a new code.");
+    if (error)
+      setError(
+        /expired|invalid/i.test(error.message)
+          ? "That code has expired or was already used. Only the newest email's code works. Tap \"Start again\" to get a fresh one."
+          : errorText(error),
+      );
     else router.replace("/");
   }
 
   return (
     <main className="relative mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-7 p-6">
       <Snow />
+      <div className="absolute inset-x-0 top-0"><Lights /></div>
       <div className="relative flex flex-col items-center gap-3 text-center">
         <TreeArt />
-        <h1 className="font-serif text-4xl font-bold">FindYourGift</h1>
+        <h1 className="break-words font-serif text-4xl font-bold">{title}</h1>
         <p className="max-w-xs text-cream/80">A Secret Santa treasure hunt. Everyone hides a gift, everyone hunts for one.</p>
       </div>
 
-      <Card className="relative">
+      <div className="relative">
         {step === "email" ? (
           <form onSubmit={sendCode} className="flex flex-col gap-3">
             <label htmlFor="email" className="text-sm font-semibold">Your email</label>
@@ -57,13 +75,13 @@ export default function LoginPage() {
               onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} placeholder="123456"
               className="text-center text-2xl tracking-[0.4em]" />
             <Button disabled={busy || code.length < 6}>{busy ? "Checking…" : "Join the party"}</Button>
-            <button type="button" onClick={() => { setStep("email"); setCode(""); }} className="min-h-11 text-sm font-semibold text-pine underline">
+            <button type="button" onClick={() => { setStep("email"); setCode(""); }} className="min-h-11 text-sm font-semibold text-gold underline">
               Wrong email or no code? Start again
             </button>
           </form>
         )}
-        {error && <p role="alert" className="mt-3 text-sm font-semibold text-berry-dark">{error}</p>}
-      </Card>
+        {error && <p role="alert" className="mt-3 text-sm font-semibold text-[#ffc2cc]">{error}</p>}
+      </div>
       <p className="relative text-center text-sm text-cream/70">You stay signed in on this phone. No passwords.</p>
     </main>
   );

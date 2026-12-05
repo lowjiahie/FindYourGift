@@ -17,6 +17,7 @@ create function auth.jwt() returns jsonb language sql stable as $$ select coales
 create table storage.buckets(id text primary key, name text, public boolean);
 create table storage.objects(id uuid default gen_random_uuid() primary key, bucket_id text, name text);
 alter table storage.objects enable row level security;
+grant select, insert, update, delete on storage.objects to authenticated;
 create function storage.foldername(name text) returns text[] language sql as $$ select string_to_array(name,'/') $$;
 create publication supabase_realtime;
 grant usage on schema public, auth, storage, extensions to authenticated, anon;
@@ -59,6 +60,16 @@ const strangerSt = (await as("stranger@x.com", "select my_state() s"))[0].s;
 check("stranger not invited", strangerSt.invited === false && strangerSt.is_admin === false);
 const hostSt = (await as("host@x.com", "select my_state() s"))[0].s;
 check("host account is admin, not a player", hostSt.is_admin === true && hostSt.invited === false);
+await expectErr("uninvited account cannot read photo wall", as("stranger@x.com", "select wall_data()"));
+check("invited account can read wall before joining", !!(await as("p3@x.com", "select wall_data() w"))[0].w);
+check("host can read wall without joining", !!(await as("host@x.com", "select wall_data() w"))[0].w);
+
+await db.exec("set role anon");
+check("signed-out visitor can read the title", (await db.query("select event_title() t")).rows[0].t === "FindYourGift");
+await expectErr("signed-out visitor cannot call anything else", db.query("select my_state()"));
+await db.exec("reset role");
+
+await expectErr("wish closed before draw", as("p2@x.com", "select save_wish('socks')"));
 
 await expectErr("player cannot draw", as("p2@x.com", "select host_draw(false)"));
 const n = (await as("host@x.com", "select host_draw(false) n"))[0].n;
@@ -80,6 +91,20 @@ await expectErr("player cannot call checkin_code_for", as("p2@x.com", "select ch
 await expectErr("player cannot read secret", as("p2@x.com", "select * from event_secret"));
 await expectErr("player cannot touch assignments table", as("p2@x.com", "select * from assignments"));
 
+// bulk tag printing
+const tags = (await as("host@x.com", "select host_tags() t"))[0].t;
+check("host gets one tag per player, numbers and codes only", tags.length === 5 && tags.every((t) => Object.keys(t).sort().join() === "number,tag_code"));
+await expectErr("player cannot list all tags", as("p2@x.com", "select host_tags()"));
+
+// wishlist: only my Santa is shown what I wrote
+await as("p2@x.com", "select save_wish('  warm socks  ')");
+check("own wish saved and trimmed", (await as("p2@x.com", "select my_state() s"))[0].s.me.wish === "warm socks");
+for (const p of ["p1", "p3", "p4", "p5"]) {
+  const s = (await as(`${p}@x.com`, "select my_state() s"))[0].s;
+  check(`wish visible to ${p} only if they are p2's Santa`, (s.santa.recipient_wish === "warm socks") === (s.santa.recipient_number === s2.me.number));
+}
+await expectErr("stranger cannot save a wish", as("stranger@x.com", "select save_wish('x')"));
+
 // late joiner during hiding
 await as("host@x.com", `insert into participants(name,email) values ('Late','late@x.com')`);
 const lateId = (await db.query("select id from participants where email='late@x.com'")).rows[0].id;
@@ -94,11 +119,20 @@ check("loop of 6 after late insert", steps === 6);
 
 // everyone hides
 for (const p of ["p1", "p2", "p3", "p4", "p5", "late"]) {
-  await as(`${p}@x.com`, "select save_hide($1,$2,$3,null)", [`note from ${p}`, `h2 ${p}`, `h3 ${p}`]);
+  const email = `${p}@x.com`;
+  const path = `${users[email]}/spot.jpg`;
+  await as(email, "insert into storage.objects(bucket_id,name) values ('spots',$1)", [path]);
+  await as(email, "select save_hide($1,$2,$3,$4)", [`note from ${p}`, `h2 ${p}`, `h3 ${p}`, path]);
 }
+check("host cannot list or download other players' spot photos", (await as("host@x.com", "select * from storage.objects where bucket_id='spots'")).length === 0);
+check("player can read own spot photo only", (await as("p2@x.com", "select * from storage.objects where bucket_id='spots'")).length === 1);
+await expectErr("cannot attach another Santa's spot photo", as("p2@x.com", "select save_hide('note','h2','h3',$1)", [`${users['p3@x.com']}/spot.jpg`]));
+await expectErr("cannot attach nonexistent spot photo", as("p2@x.com", "select save_hide('note','h2','h3',$1)", [`${users['p2@x.com']}/missing.jpg`]));
 await expectErr("chat closed before hunt", as("p2@x.com", "select send_message('hunter','hi')"));
+await expectErr("nudge closed before hunt", as("p2@x.com", "select nudge_santa()"));
 await expectErr("player cannot start hunt", as("p2@x.com", "select host_set_phase('hunting')"));
 await as("host@x.com", "select host_set_phase('hunting')");
+await expectErr("wish locked once the hunt starts", as("p2@x.com", "select save_wish('new idea')"));
 const s2h = (await as("p2@x.com", "select my_state() s"))[0].s;
 check("note visible in hunt", typeof s2h.hunter.note === "string" && s2h.hunter.note.startsWith("note from"));
 check("hint2 locked at start", s2h.hunter.hint2 === null && s2h.hunter.level === 1);
@@ -109,10 +143,11 @@ await as("p2@x.com", "select send_message('santa','warmer')");
 await as("p2@x.com", "select nudge_santa()");
 await expectErr("nudge rate limit", as("p2@x.com", "select nudge_santa()"));
 const p2msgs = await as("p2@x.com", "select * from messages");
-check("p2 sees own 2 threads' messages (3)", p2msgs.length === 3);
+check("p2 sees own 2 threads' new messages (3)", p2msgs.filter((m) => !m.body.startsWith("Change of plan:")).length === 3);
 check("messages carry no sender id", !Object.keys(p2msgs[0]).some((k) => k.includes("sender") || k.includes("participant")));
+const p4state = (await as("p4@x.com", "select my_state() s"))[0].s;
 const p4msgs = await as("p4@x.com", "select * from messages");
-check("p4 sees only threads they belong to", p4msgs.every((m) => [s2h.hunter.thread_id, s2h.santa.thread_id].includes(m.thread_id)) || p4msgs.length <= 3);
+check("p4 sees only threads they belong to", p4msgs.every((m) => [p4state.hunter.thread_id, p4state.santa.thread_id].includes(m.thread_id)));
 check("host cannot read chats", (await as("host@x.com", "select * from messages")).length === 0);
 
 // host rescue + spoiler shield
@@ -120,6 +155,7 @@ const p1num = (await db.query("select number from participants where email='p1@x
 await expectErr("spoiler shield on host's own number", as("host@x.com", "select host_rescue($1)", [p1num]));
 const r2 = (await as("host@x.com", "select host_rescue($1) r", [s2h.me.number]))[0].r;
 check("rescue returns note for p2's gift", r2.note.startsWith("note from"));
+check("rescue photo reference contains no uploader identity", r2.has_spot_photo && !!r2.photo_ref && !('spot_photo_path' in r2) && !Object.values(users).some((id) => JSON.stringify(r2).includes(id)));
 await as("host@x.com", "select host_unlock_next($1)", [s2h.me.number]);
 check("unlock next works", (await as("p2@x.com", "select my_state() s"))[0].s.hunter.level === 2);
 await as("host@x.com", "select host_send_hint($1,'try the kitchen')", [s2h.me.number]);
@@ -137,11 +173,20 @@ await expectErr("bad tree code", as("p2@x.com", "select check_in('ZZZZZZZZ', nul
 await expectErr("p3 cannot check in before finding", as("p3@x.com", "select check_in($1, null)", [(await as("host@x.com", "select host_checkin_code() c"))[0].c.code]));
 const code = (await as("host@x.com", "select host_checkin_code() c"))[0].c;
 check("checkin code shape", /^[0-9A-F]{8}$/.test(code.code) && code.seconds_left > 0);
-await as("p2@x.com", "select check_in($1, 'u/photo.jpg')", [code.code.toLowerCase()]);
+const ownCheckinPhoto = `${users['p2@x.com']}/photo.jpg`;
+const foreignCheckinPhoto = `${users['p3@x.com']}/photo.jpg`;
+await as("p2@x.com", "insert into storage.objects(bucket_id,name) values ('checkins',$1)", [ownCheckinPhoto]);
+await as("p3@x.com", "insert into storage.objects(bucket_id,name) values ('checkins',$1)", [foreignCheckinPhoto]);
+await expectErr("cannot use another player's checkin photo", as("p2@x.com", "select check_in($1,$2)", [code.code, foreignCheckinPhoto]));
+await expectErr("cannot use nonexistent checkin photo", as("p2@x.com", "select check_in($1,$2)", [code.code, `${users['p2@x.com']}/missing.jpg`]));
+await as("p2@x.com", "select check_in($1,$2)", [code.code.toLowerCase(), ownCheckinPhoto]);
+await as("p2@x.com", "select check_in($1,null)", [code.code]);
+check("checkin retry without photo preserves uploaded photo", (await db.query("select checkin_photo_path from assignments where id=$1", [s2h.hunter.thread_id])).rows[0].checkin_photo_path === ownCheckinPhoto);
 await as("p2@x.com", "select send_thanks('loved it')");
 const wall = (await as("p3@x.com", "select wall_data() w"))[0].w;
 check("wall shows 1 checked in", wall.checked_in === 1 && wall.recent.length === 1 && wall.recent[0].thanks === "loved it");
 check("wall has no santa names", !JSON.stringify(wall).includes("santa_id"));
+await expectErr("uninvited account cannot read populated wall", as("stranger@x.com", "select wall_data()"));
 const santaOfP2 = (await db.query("select p.email from assignments a join participants p on p.id=a.santa_id join participants r on r.id=a.recipient_id where r.email='p2@x.com'")).rows[0].email;
 const sSt = (await as(santaOfP2, "select my_state() s"))[0].s;
 check("santa sees found + thanks", !!sSt.santa.checked_in_at && sSt.santa.thanks === "loved it");
@@ -152,7 +197,16 @@ check("overview 6 rows, is_me flags p1", ov.length === 6 && ov.find((r) => r.ema
 
 // remove a no-show (p4) mid-game
 const p4id = (await db.query("select id from participants where email='p4@x.com'")).rows[0].id;
+const oldGift = (await db.query("select * from assignments where recipient_id=$1", [p4id])).rows[0];
+const replacement = (await db.query("select p.email from assignments a join participants p on p.id=a.recipient_id where a.santa_id=$1", [p4id])).rows[0].email;
+await db.query("update assignments set found_at=now(), checked_in_at=now(), checkin_photo_path='old/photo.jpg', thanks='old thanks', bonus_level=2 where id=$1", [oldGift.id]);
+await as("p4@x.com", "select send_message('hunter','private old conversation')");
 await as("host@x.com", "select host_remove_player($1)", [p4id]);
+const reassigned = (await db.query("select * from assignments where id=$1", [oldGift.id])).rows[0];
+check("reassignment clears old hunter progress and photo", reassigned.found_at === null && reassigned.checked_in_at === null && reassigned.checkin_photo_path === null && reassigned.thanks === null && reassigned.bonus_level === 0);
+check("reassignment keeps physical gift and hiding note", reassigned.tag_code === oldGift.tag_code && reassigned.note === oldGift.note && Number(reassigned.hidden_at) === Number(oldGift.hidden_at));
+const replacementMessages = await as(replacement, "select * from messages where thread_id=$1", [oldGift.id]);
+check("replacement cannot read previous hunter conversation", replacementMessages.length === 1 && replacementMessages[0].role === "system");
 const asg3 = (await db.query("select santa_id, recipient_id from assignments")).rows;
 const nx3 = Object.fromEntries(asg3.map((a) => [a.santa_id, a.recipient_id]));
 cur = asg3[0].santa_id; steps = 0;
@@ -160,6 +214,30 @@ do { cur = nx3[cur]; steps++; } while (cur !== asg3[0].santa_id && steps < 10);
 check("loop of 5 after removal", steps === 5 && asg3.length === 5);
 
 await as("host@x.com", "select host_set_phase('ended')");
+await expectErr("chat closed after event ends", as("p2@x.com", "select send_message('hunter','after the end')"));
+await expectErr("nudge closed after event ends", as("p2@x.com", "select nudge_santa()"));
+await expectErr("checkin closed after event ends", as("p2@x.com", "select check_in($1,null)", [code.code]));
+const startedBefore = (await db.query("select hunt_started_at from event")).rows[0].hunt_started_at;
+await expectErr("player cannot reopen the hunt", as("p2@x.com", "select host_set_phase('hunting')"));
+await as("host@x.com", "select host_set_phase('hunting')");
+await as("p2@x.com", "select send_message('hunter','we are back')");
+check("reopen keeps the original start time", Number((await db.query("select hunt_started_at from event")).rows[0].hunt_started_at) === Number(startedBefore));
+
 await as("host@x.com", "select host_reset_game()");
 check("reset clears", (await db.query("select count(*)::int c from assignments")).rows[0].c === 0 && (await db.query("select phase from event")).rows[0].phase === "setup");
+
+check("reset clears wishes", (await db.query("select count(*)::int c from participants where wish is not null")).rows[0].c === 0);
+
+// A late arrival must not gain access to the replaced hunter's conversation.
+await as("host@x.com", "select host_draw(false)");
+await db.exec("insert into messages(thread_id,role,body) select id,'hunter','previous hunter private message' from assignments");
+await db.exec("update assignments set bonus_level=2 where id is not null");
+await as("host@x.com", "insert into participants(name,email) values ('New arrival','stranger@x.com')");
+const arrivalId = (await db.query("select id from participants where email='stranger@x.com'")).rows[0].id;
+await as("host@x.com", "select host_insert_late($1)", [arrivalId]);
+const arrivalState = (await as("stranger@x.com", "select my_state() s"))[0].s;
+const arrivalMessages = await as("stranger@x.com", "select * from messages");
+check("late arrival sees no previous hunter messages", arrivalMessages.length === 1 && arrivalMessages[0].role === "system");
+check("late arrival starts with locked hints", arrivalState.hunter.level === 1);
+await as("host@x.com", "select host_reset_game()");
 console.log(process.exitCode ? "SOME CHECKS FAILED" : "ALL CHECKS PASSED");

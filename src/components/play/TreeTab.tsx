@@ -4,8 +4,9 @@ import { useState } from "react";
 import { num } from "@/lib/format";
 import { compressImage } from "@/lib/image";
 import { checkinPhotoUrl, errorText, supabase } from "@/lib/supabase";
+import { Celebrate } from "@/components/Festive";
 import type { MyState, Tab, WallData } from "@/lib/types";
-import { Button, Card, Eyebrow, Field, Icon, Notice } from "@/components/ui";
+import { Button, Eyebrow, Field, Icon, Notice } from "@/components/ui";
 
 export function TreeTab({ state, wall, refresh, initialCode, go }: {
   state: MyState; wall: WallData | null; refresh: () => Promise<void>; initialCode?: string; go: (t: Tab) => void;
@@ -13,6 +14,16 @@ export function TreeTab({ state, wall, refresh, initialCode, go }: {
   const { hunter, me } = state;
 
   if (hunter?.checked_in_at) return <Done state={state} refresh={refresh} go={go} />;
+  if (state.event.phase === "ended") return (
+    <>
+      <div>
+        <Eyebrow>The tree</Eyebrow>
+        <h1 className="font-serif text-3xl font-bold">The event has ended</h1>
+      </div>
+      <Notice>Check-in is closed. Ask the host if you need help.</Notice>
+      <PhotoGrid wall={wall} />
+    </>
+  );
   if (hunter?.found_at) return <CheckIn initialCode={initialCode} refresh={refresh} myNumber={me?.number ?? null} />;
 
   const total = wall?.total ?? 0;
@@ -21,7 +32,7 @@ export function TreeTab({ state, wall, refresh, initialCode, go }: {
     <>
       <div>
         <Eyebrow>The tree</Eyebrow>
-        <h1 className="mt-1 font-serif text-3xl font-bold">Claim here once you find it</h1>
+        <h1 className="font-serif text-3xl font-bold">Claim here once you find it</h1>
       </div>
       {initialCode && <Notice>Find and confirm your gift first, then scan the tree code again.</Notice>}
       <div className="flex flex-col gap-2">
@@ -77,25 +88,21 @@ function CheckIn({ initialCode, refresh, myNumber }: { initialCode?: string; ref
     <form onSubmit={submit} className="flex flex-col gap-5">
       <div>
         <Eyebrow>Claim gift {num(myNumber)}</Eyebrow>
-        <h1 className="mt-1 font-serif text-3xl font-bold">Check in at the tree</h1>
+        <h1 className="font-serif text-3xl font-bold">Check in at the tree</h1>
       </div>
 
-      <Step n={1} done={code.trim().length >= 6} title="Scan the tree code">
-        {initialCode ? (
-          <p className="text-sm">Tree code captured. It stays valid for 5 minutes.</p>
-        ) : (
-          <>
-            <p className="text-sm">Point your phone camera at the QR on the big screen, or type the code shown under it.</p>
-            <label htmlFor="treecode" className="sr-only">Tree code</label>
-            <Field id="treecode" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="8-character code"
-              className="text-center tracking-[0.25em]" autoCapitalize="characters" />
-          </>
-        )}
+      <Step n={1} done={/^[0-9A-F]{8}$/.test(code.trim())} title="Scan the tree code">
+        <p className="text-sm">{initialCode
+          ? "Tree code captured. If it expires while you take your photo, enter the latest code from the big screen below."
+          : "Point your phone camera at the QR on the big screen, or type the code shown under it."}</p>
+        <label htmlFor="treecode" className="sr-only">Tree code</label>
+        <Field id="treecode" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="8-character code"
+          maxLength={8} className="text-center tracking-[0.25em]" autoCapitalize="characters" />
       </Step>
 
       <Step n={2} done={!!photo} title="Snap your check-in photo">
         <p className="text-sm">You, the gift, the tree. It goes on the photo wall.</p>
-        <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border-[1.5px] border-pine px-4 font-semibold text-pine hover:bg-pine/5">
+        <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-lg border border-cream/30 px-4 font-semibold hover:bg-cream/10">
           <Icon name="camera" size={20} /> {photo ? "Retake photo" : "Open camera"}
           <input type="file" accept="image/*" capture="user" className="sr-only" onChange={(e) => pick(e.target.files?.[0] ?? null)} />
         </label>
@@ -106,7 +113,7 @@ function CheckIn({ initialCode, refresh, myNumber }: { initialCode?: string; ref
       </Step>
 
       {err && <Notice tone="error">{err}</Notice>}
-      <Button disabled={busy || code.trim().length < 6}>{busy ? "Checking in…" : "Check in"}</Button>
+      <Button disabled={busy || !/^[0-9A-F]{8}$/.test(code.trim())}>{busy ? "Checking in…" : "Check in"}</Button>
       {!photo && <p className="-mt-2 text-center text-[13px] text-cream/70">No camera handy? You can check in without a photo.</p>}
     </form>
   );
@@ -114,15 +121,15 @@ function CheckIn({ initialCode, refresh, myNumber }: { initialCode?: string; ref
 
 function Step({ n, done, title, children }: { n: number; done: boolean; title: string; children: React.ReactNode }) {
   return (
-    <Card className="flex gap-3.5 p-4">
-      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-bold ${done ? "bg-gold text-[#1b140a]" : "bg-berry text-white"}`}>
+    <section className="flex gap-3 border-t border-cream/15 pt-4">
+      <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ${done ? "bg-gold text-[#1b140a]" : "bg-berry text-white"}`}>
         {done ? <Icon name="check" size={18} stroke={3} /> : n}
       </span>
       <div className="flex flex-1 flex-col gap-2.5">
         <p className="font-bold">{title}</p>
         {children}
       </div>
-    </Card>
+    </section>
   );
 }
 
@@ -130,6 +137,8 @@ function Done({ state, refresh, go }: { state: MyState; refresh: () => Promise<v
   const [thanks, setThanks] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const sent = state.hunter?.thanks;
+  // Celebrate a fresh check-in, not every later visit to this tab.
+  const [fresh] = useState(() => Date.now() - new Date(state.hunter!.checked_in_at!).getTime() < 15000);
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
@@ -140,23 +149,24 @@ function Done({ state, refresh, go }: { state: MyState; refresh: () => Promise<v
 
   return (
     <>
+      {fresh && <Celebrate />}
       <div className="pop flex flex-col items-center gap-3 pt-2 text-center">
-        <div className="flex h-24 w-24 items-center justify-center rounded-full bg-berry text-white"><Icon name="check" size={48} stroke={2.5} /></div>
-        <h1 className="font-serif text-4xl font-bold">Checked in!</h1>
-        <p className="max-w-xs text-cream/80">Gift {num(state.me?.number)} is officially yours and your photo is on the wall. Who sent it stays a Christmas secret.</p>
+        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-berry text-white"><Icon name="check" size={32} stroke={2.5} /></div>
+        <h1 className="font-serif text-3xl font-bold">Checked in!</h1>
+        <p className="max-w-xs text-cream/80">Gift {num(state.me?.number)} is officially yours and your check-in is on the wall. Who sent it stays a Christmas secret.</p>
       </div>
       {sent ? (
         <Notice tone="ok">Thank-you sent. Your Santa will only ever know it came from Hunter {num(state.me?.number)}.</Notice>
       ) : (
-        <Card>
+        <section className="border-t border-cream/15 pt-4">
           <form onSubmit={send} className="flex flex-col gap-2.5">
             <label htmlFor="ty" className="font-bold">Thank your Secret Santa, anonymously</label>
-            <p className="text-[13px] text-ink-soft">It arrives in their chat as a note from Hunter {num(state.me?.number)}. No names.</p>
+            <p className="text-[13px] text-cream/70">It arrives in their chat as a note from Hunter {num(state.me?.number)}. No names.</p>
             <Field id="ty" maxLength={300} value={thanks} onChange={(e) => setThanks(e.target.value)} placeholder="That riddle got me good!" />
-            {err && <p role="alert" className="text-sm font-semibold text-berry-dark">{err}</p>}
+            {err && <p role="alert" className="text-sm font-semibold text-[#ffc2cc]">{err}</p>}
             <Button disabled={!thanks.trim()}>Send thanks</Button>
           </form>
-        </Card>
+        </section>
       )}
       {state.santa && !state.santa.checked_in_at && (
         <Button variant="ghost" onClick={() => go("hide")}>Check on Hunter {num(state.santa.recipient_number)}</Button>

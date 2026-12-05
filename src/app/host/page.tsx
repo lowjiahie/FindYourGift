@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/lib/useAuth";
 import { errorText, supabase } from "@/lib/supabase";
-import { num, phaseLabel } from "@/lib/format";
 import type { EventInfo, HostRow } from "@/lib/types";
-import { Button, Eyebrow, Icon, Notice, Spinner } from "@/components/ui";
+import { Button, Icon, Notice, Spinner } from "@/components/ui";
+import { PlayerList, type Run } from "@/components/host/PlayerList";
 import { RescuePanel } from "@/components/host/RescuePanel";
 
 type Ev = EventInfo & { id: number };
@@ -20,6 +20,8 @@ export default function HostPage() {
   const [msg, setMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [rescue, setRescue] = useState<number | null>(null);
+  const [section, setSection] = useState<"Players" | "Guests" | "Settings">("Players");
+  const [pending, setPending] = useState<{ text: string; yes: () => void } | null>(null);
 
   const load = useCallback(async () => {
     const sb = supabase();
@@ -42,8 +44,14 @@ export default function HostPage() {
     return () => clearInterval(t);
   }, [session, router, load]);
 
+  const cancelRef = useRef<() => void>(() => {});
+
   async function run(label: string, fn: () => PromiseLike<{ error: unknown }>, confirmText?: string) {
-    if (confirmText && !window.confirm(confirmText)) return;
+    // An in-page dialog: some embedded browsers silently cancel window.confirm().
+    if (confirmText && !(await new Promise<boolean>((resolve) => {
+      setPending({ text: confirmText, yes: () => resolve(true) });
+      cancelRef.current = () => resolve(false);
+    }))) return;
     setMsg(null);
     const { error } = await fn();
     if (error) setMsg({ tone: "error", text: errorText(error) });
@@ -61,7 +69,6 @@ export default function HostPage() {
   if (!ev) return <Spinner />;
 
   const phase = ev.phase;
-  const inLoop = rows.filter((r) => r.has_gift);
   const stats = {
     total: rows.length,
     joined: rows.filter((r) => r.joined).length,
@@ -71,17 +78,14 @@ export default function HostPage() {
   };
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-5 py-8">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <Eyebrow>Host dashboard · {phaseLabel[phase]}</Eyebrow>
-          <h1 className="mt-1 font-serif text-4xl font-bold">{ev.name}</h1>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href="/wall" target="_blank" className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-gold px-4 font-semibold text-[#1b140a]">
-            <Icon name="tree" size={18} /> Open the big screen
+    <main className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 py-5">
+      <header className="flex items-center justify-between gap-3">
+        <h1 className="min-w-0 truncate font-serif text-2xl font-bold">{ev.name}</h1>
+        <div className="flex shrink-0 items-center gap-4 text-sm font-semibold">
+          <Link href="/wall" target="_blank" className="inline-flex min-h-11 items-center gap-1.5 text-gold">
+            <Icon name="tree" size={18} /> Big screen
           </Link>
-          <button onClick={() => supabase().auth.signOut().then(() => router.replace("/login"))} className="min-h-11 rounded-2xl border border-cream/40 px-4 text-sm font-semibold">
+          <button onClick={() => supabase().auth.signOut().then(() => router.replace("/login"))} className="min-h-11 text-cream/70">
             Sign out
           </button>
         </div>
@@ -89,137 +93,98 @@ export default function HostPage() {
 
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
 
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-5" aria-label="Numbers">
+      <GameControls phase={phase} rows={rows} run={run} />
+
+      <dl className="flex justify-between gap-2 border-y border-cream/15 py-3 text-center" aria-label="Numbers">
         {[
           ["Guests", stats.total],
           ["Joined", stats.joined],
-          ["Gifts hidden", stats.hidden],
+          ["Hidden", stats.hidden],
           ["Found", stats.found],
-          ["Checked in", stats.checked],
+          ["At tree", stats.checked],
         ].map(([l, v]) => (
-          <div key={l} className="rounded-2xl bg-cream/5 p-4">
-            <p className="font-serif text-3xl font-bold text-gold">{v}</p>
-            <p className="text-sm text-cream/75">{l}</p>
+          <div key={l} className="flex flex-col-reverse">
+            <dt className="text-xs text-cream/60">{l}</dt>
+            <dd className="text-xl font-semibold tabular-nums">{v}</dd>
           </div>
         ))}
-      </section>
+      </dl>
 
-      <GameControls phase={phase} rows={rows} run={run} />
+      <nav className="flex gap-1 rounded-lg bg-pine-dark p-1" aria-label="Sections">
+        {(["Players", "Guests", "Settings"] as const).map((t) => (
+          <button key={t} type="button" aria-current={section === t ? "page" : undefined} onClick={() => setSection(t)}
+            className={`min-h-10 flex-1 rounded-md text-sm font-semibold ${section === t ? "bg-cream text-ink" : "text-cream/70"}`}>
+            {t}
+          </button>
+        ))}
+      </nav>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="font-serif text-2xl font-bold">Players</h2>
-        <p className="text-sm text-cream/75">
-          Status by number only. Who is Santa for whom is never shown here, so you can play too.
-        </p>
-        <div className="overflow-x-auto rounded-2xl border border-cream/15">
-          <table className="w-full min-w-[760px] text-left text-sm">
-            <thead className="bg-cream/5 text-xs uppercase tracking-wide text-cream/70">
-              <tr>
-                <th className="p-3">#</th><th className="p-3">Name</th><th className="p-3">Joined</th>
-                <th className="p-3">Hid their gift</th><th className="p-3">Their gift</th><th className="p-3">Hint</th>
-                <th className="p-3">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} className="border-t border-cream/10">
-                  <td className="p-3 font-serif text-lg font-bold text-gold">{num(r.number)}</td>
-                  <td className="p-3">
-                    <p className="font-semibold">{r.name}{r.is_me && <span className="ml-2 rounded-full bg-gold/20 px-2 py-0.5 text-xs text-gold">you</span>}</p>
-                    <p className="text-xs text-cream/60">{r.email}</p>
-                  </td>
-                  <td className="p-3">{r.joined ? "Yes" : <span className="text-cream/60">Not yet</span>}</td>
-                  <td className="p-3">{!r.has_gift ? "–" : r.hid_gift ? "Yes" : <span className="text-[#ffc2cc]">Not yet</span>}</td>
-                  <td className="p-3">
-                    {!r.has_gift ? <span className="text-cream/60">Not in the loop</span>
-                      : r.checked_in_at ? "Checked in"
-                      : r.found_at ? "Found"
-                      : phase === "hunting" ? "Searching"
-                      : r.gift_ready ? "Hidden" : "Waiting"}
-                  </td>
-                  <td className="p-3">{r.level ? `${r.level}/3` : "–"}</td>
-                  <td className="p-3">
-                    <div className="flex flex-wrap gap-1.5">
-                      {r.has_gift && r.number != null && phase !== "setup" && (
-                        <SmallBtn onClick={() => setRescue(r.number)}>Rescue</SmallBtn>
-                      )}
-                      {r.has_gift && r.number != null && phase === "hunting" && !r.found_at && (
-                        <SmallBtn onClick={() => run(`Marked ${num(r.number)} as found`, () => supabase().rpc("host_mark", { p_number: r.number, p_what: "found" }), `Mark ${num(r.number)} as found?`)}>Mark found</SmallBtn>
-                      )}
-                      {r.found_at && !r.checked_in_at && (
-                        <SmallBtn onClick={() => run(`Checked in ${num(r.number)}`, () => supabase().rpc("host_mark", { p_number: r.number, p_what: "checkin" }), `Check in ${num(r.number)} without a photo?`)}>Check in</SmallBtn>
-                      )}
-                      {!r.has_gift && phase === "hiding" && (
-                        <SmallBtn onClick={() => run(`${r.name} added to the loop`, () => supabase().rpc("host_insert_late", { p_id: r.id }), `Add ${r.name} to the loop? One Santa's target number will change and they'll be told to relabel their gift.`)}>Add to loop</SmallBtn>
-                      )}
-                      <SmallBtn danger onClick={() =>
-                        phase === "setup" || !r.has_gift
-                          ? run(`Removed ${r.name}`, () => supabase().from("participants").delete().eq("id", r.id), `Remove ${r.name} from the guest list?`)
-                          : run(`Removed ${r.name}; the loop was reconnected`, () => supabase().rpc("host_remove_player", { p_id: r.id }), `Remove ${r.name} (no-show)? Their Santa's gift goes to the next person instead.`)
-                      }>Remove</SmallBtn>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {rows.length === 0 && (
-                <tr><td colSpan={7} className="p-6 text-center text-cream/70">No guests yet. Add them below.</td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-        {inLoop.length > 0 && phase !== "setup" && (
-          <p className="text-xs text-cream/60">{inLoop.length} players in the loop.</p>
-        )}
-      </section>
+      {section === "Players" && <PlayerList rows={rows} phase={phase} run={run} onRescue={setRescue} />}
+      {section === "Guests" && (
+        <>
+          <GuestImport onDone={load} setMsg={setMsg} />
+          <InviteBox rows={rows} setMsg={setMsg} />
+        </>
+      )}
+      {section === "Settings" && <Settings ev={ev} onSaved={load} setMsg={setMsg} />}
 
-      <GuestImport onDone={load} setMsg={setMsg} />
-      <InviteBox rows={rows} setMsg={setMsg} />
-      <Settings ev={ev} onSaved={load} setMsg={setMsg} />
-
+      {pending && (
+        <ConfirmDialog
+          text={pending.text}
+          onYes={() => { setPending(null); pending.yes(); }}
+          onNo={() => { setPending(null); cancelRef.current(); }}
+        />
+      )}
       {rescue != null && <RescuePanel number={rescue} onClose={() => setRescue(null)} onChanged={load} />}
     </main>
   );
 }
 
-function SmallBtn({ children, onClick, danger }: { children: React.ReactNode; onClick: () => void; danger?: boolean }) {
+function ConfirmDialog({ text, onYes, onNo }: { text: string; onYes: () => void; onNo: () => void }) {
   return (
-    <button onClick={onClick} className={`min-h-9 rounded-lg px-2.5 text-xs font-semibold ${danger ? "border border-berry/60 text-[#ffc2cc] hover:bg-berry/20" : "bg-cream/10 hover:bg-cream/20"}`}>
-      {children}
-    </button>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#04100c]/80 p-4">
+      <div role="alertdialog" aria-modal="true" onKeyDown={(e) => { if (e.key === "Escape") onNo(); }} aria-label="Please confirm" className="flex w-full max-w-sm flex-col gap-4 rounded-3xl bg-cream p-6 text-ink">
+        <p className="text-base">{text}</p>
+        <Button onClick={onYes}>Yes, do it</Button>
+        <Button autoFocus variant="line" onClick={onNo}>Cancel</Button>
+      </div>
+    </div>
   );
 }
-
-type Run = (label: string, fn: () => PromiseLike<{ error: unknown }>, confirmText?: string) => Promise<void>;
 
 function GameControls({ phase, rows, run }: { phase: string; rows: HostRow[]; run: Run }) {
   const [onlyJoined, setOnlyJoined] = useState(false);
   const sb = supabase();
   const notJoined = rows.filter((r) => !r.joined).length;
+  const steps = ["setup", "hiding", "hunting", "ended"];
+  const at = steps.indexOf(phase);
   return (
-    <section className="flex flex-col gap-4 rounded-3xl bg-cream p-6 text-ink">
-      <h2 className="font-serif text-2xl font-bold">Game controls</h2>
-      <ol className="grid gap-3 sm:grid-cols-4">
-        {[
-          ["setup", "1. Guests join"],
-          ["hiding", "2. Hide gifts"],
-          ["hunting", "3. Hunt"],
-          ["ended", "4. Finished"],
-        ].map(([p, l]) => (
-          <li key={p} className={`rounded-xl px-3 py-2 text-sm font-semibold ${phase === p ? "bg-berry text-white" : "bg-pine/5 text-ink-soft"}`}>{l}</li>
-        ))}
-      </ol>
+    <section className="flex flex-col gap-3" aria-label="Game controls">
+      <div>
+        <div className="flex gap-1" aria-hidden="true">
+          {steps.map((p, i) => <span key={p} className={`h-1 flex-1 rounded-full ${i <= at ? "bg-gold" : "bg-cream/15"}`} />)}
+        </div>
+        <p className="mt-2 text-sm text-cream/70">
+          Step {at + 1} of 4 · <span className="font-semibold text-cream">{["Guests join", "Hide gifts", "Hunt", "Finished"][at]}</span>
+        </p>
+      </div>
 
       {phase === "setup" && (
-        <div className="flex flex-col gap-3">
-          <p className="text-sm text-ink-soft">The draw gives everyone a random number and one number to be Santa for, in a single loop: nobody gets themselves and nobody swaps with each other.</p>
+        <>
+          <p className="text-sm text-cream/75">The draw gives everyone a number and one number to be Santa for, in a single loop: nobody gets themselves and nobody swaps with each other.</p>
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={onlyJoined} onChange={(e) => setOnlyJoined(e.target.checked)} className="h-5 w-5" />
+            <input type="checkbox" checked={onlyJoined} onChange={(e) => setOnlyJoined(e.target.checked)} className="h-5 w-5 shrink-0" />
             Only include people who have joined ({notJoined} haven&apos;t; they will be removed from the list)
           </label>
           <Button onClick={() => run("Draw done! Everyone now sees their numbers.", () => sb.rpc("host_draw", { p_only_joined: onlyJoined }), "Run the draw now? Everyone's numbers appear on their phones.")}>
             Run the draw
           </Button>
-        </div>
+        </>
+      )}
+      {(phase === "hiding" || phase === "hunting") && (
+        <Link href="/host/tags" className="flex min-h-12 items-center justify-center gap-2 rounded-lg border border-cream/30 font-semibold hover:bg-cream/10">
+          <Icon name="print" size={18} /> Print all tags
+        </Link>
       )}
       {phase === "hiding" && (
         <Button onClick={() => run("The hunt is on!", () => sb.rpc("host_set_phase", { p_phase: "hunting" }), "Start the hunt? Every sticky note unlocks right now.")}>
@@ -227,13 +192,18 @@ function GameControls({ phase, rows, run }: { phase: string; rows: HostRow[]; ru
         </Button>
       )}
       {phase === "hunting" && (
-        <Button variant="line" onClick={() => run("Event finished.", () => sb.rpc("host_set_phase", { p_phase: "ended" }), "End the event? Chats close and the big screen shows the finale.")}>
+        <Button variant="ghost" onClick={() => run("Event finished.", () => sb.rpc("host_set_phase", { p_phase: "ended" }), "End the event? Chats close and the big screen shows the finale.")}>
           End the event
+        </Button>
+      )}
+      {phase === "ended" && (
+        <Button variant="gold" onClick={() => run("The hunt is open again.", () => sb.rpc("host_set_phase", { p_phase: "hunting" }), "Reopen the hunt? Chats and check-in open again. The timer still counts from when the hunt first started, so hints may unlock at once.")}>
+          Reopen the hunt
         </Button>
       )}
       {phase !== "setup" && (
         <button onClick={() => run("Game reset. Numbers, gifts and chats are cleared.", () => sb.rpc("host_reset_game"), "Reset the whole game? This deletes all numbers, sticky notes, chats and check-ins. Guests stay on the list. This cannot be undone.")}
-          className="self-start text-sm font-semibold text-berry-dark underline">
+          className="min-h-11 self-start text-sm text-cream/60 underline">
           Reset the game (for testing)
         </button>
       )}

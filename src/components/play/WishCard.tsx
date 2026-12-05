@@ -1,0 +1,56 @@
+"use client";
+
+import { useState } from "react";
+import { errorText, supabase } from "@/lib/supabase";
+import { Button, Notice } from "@/components/ui";
+
+/** What I'd like to receive. Only my Secret Santa sees it, next to my number. */
+export function WishCard({ wish, open, refresh }: { wish: string | null; open: boolean; refresh: () => Promise<void> }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setErr(null);
+    const { error } = await supabase().rpc("save_wish", { p_wish: draft });
+    if (error) setErr(errorText(error));
+    else {
+      await refresh();
+      setEditing(false);
+    }
+    setBusy(false);
+  }
+
+  const showForm = open && (editing || !wish);
+
+  return (
+    <section className="flex flex-col gap-2 border-t border-cream/15 pt-4">
+      <h2 className="font-bold">My gift wish</h2>
+      {showForm ? (
+        <form onSubmit={save} className="flex flex-col gap-2.5">
+          <label htmlFor="wish" className="text-[13px] text-cream/70">
+            Only your Secret Santa sees this. Don&apos;t include your name. You can change it until the hunt starts.
+          </label>
+          <textarea id="wish" rows={3} maxLength={300} value={draft} onChange={(e) => setDraft(e.target.value)}
+            placeholder="e.g. A cosy mug, dark chocolate, anything with cats"
+            className="w-full resize-none rounded-lg border-[1.5px] border-[#c9bfae] bg-white px-4 py-3 text-base text-ink" />
+          {err && <Notice tone="error">{err}</Notice>}
+          <Button disabled={busy || (!draft.trim() && !wish)}>{busy ? "Saving…" : "Save my wish"}</Button>
+          {wish && <button type="button" onClick={() => setEditing(false)} className="min-h-11 text-sm font-semibold text-gold underline">Cancel</button>}
+        </form>
+      ) : (
+        <>
+          <p className="whitespace-pre-wrap break-words text-[15px] leading-snug">{wish ?? "You didn't write a wish."}</p>
+          {open && (
+            <button type="button" onClick={() => { setDraft(wish ?? ""); setEditing(true); }} className="min-h-11 self-start text-sm font-semibold text-gold underline">
+              Edit my wish
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

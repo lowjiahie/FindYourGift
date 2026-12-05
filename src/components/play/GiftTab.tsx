@@ -5,6 +5,7 @@ import { clock, num } from "@/lib/format";
 import { errorText, supabase } from "@/lib/supabase";
 import type { MyState, Tab } from "@/lib/types";
 import { Chat } from "@/components/Chat";
+import { Celebrate } from "@/components/Festive";
 import { Button, Eyebrow, Field, Icon, Notice } from "@/components/ui";
 
 /** The gift I'm hunting for. My Santa is only ever "Secret Santa". */
@@ -14,12 +15,15 @@ export function GiftTab({ state, now, go, refresh, initialCode }: {
   const { event, hunter, me } = state;
   const phase = event.phase;
   const [scanOpen, setScanOpen] = useState(false);
+  const [justFound, setJustFound] = useState(false);
   const [nudgeMsg, setNudgeMsg] = useState<string | null>(null);
+  const hunterThread = hunter?.thread_id;
+  const foundAt = hunter?.found_at;
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- arrived from a scanned gift tag
-    if (initialCode && phase === "hunting" && hunter && !hunter.found_at) setScanOpen(true);
-  }, [initialCode, phase, hunter]);
+    if (initialCode && phase === "hunting" && hunterThread && !foundAt) setScanOpen(true);
+  }, [initialCode, phase, hunterThread, foundAt]);
 
   if (!hunter) return <Locked title="Your hunt starts after the draw" body="Once the host runs the draw, a gift with your number will be hidden for you." />;
 
@@ -52,19 +56,21 @@ export function GiftTab({ state, now, go, refresh, initialCode }: {
     <>
       <div className="flex items-end justify-between">
         <div>
-          <Eyebrow>Find gift {num(me?.number)}</Eyebrow>
-          <h1 className="mt-1 font-serif text-3xl font-bold">{hunter.found_at ? "You found it!" : "The hunt is on"}</h1>
+          <Eyebrow>Find the gift tagged {num(me?.number)} (yours)</Eyebrow>
+          <h1 className="font-serif text-3xl font-bold">{hunter.found_at ? "You found it!" : phase === "ended" ? "The hunt is over" : "The hunt is on"}</h1>
         </div>
         {!hunter.found_at && phase === "hunting" && (
-          <span className="rounded-full bg-cream/10 px-3 py-1.5 text-[13px] font-semibold tabular-nums">{clock(elapsed)}</span>
+          <span className="text-lg font-semibold tabular-nums text-cream/80">{clock(elapsed)}</span>
         )}
       </div>
 
+      {justFound && <Celebrate />}
+
       {hunter.found_at ? (
-        <div className="pop flex flex-col items-center gap-4 rounded-3xl bg-cream/5 p-6 text-center">
+        <div className="pop flex flex-col items-center gap-4 py-6 text-center">
           <Icon name="gift" size={80} stroke={1.4} className="text-gold" />
-          <p className="text-cream/85">Found in {clock((new Date(hunter.found_at).getTime() - start) / 1000)}. Carry it to the Christmas tree to check in.</p>
-          {!hunter.checked_in_at && <Button onClick={() => go("tree")}>Take it to the tree</Button>}
+          <p className="text-cream/85">Found in {clock((new Date(hunter.found_at).getTime() - start) / 1000)}. {phase === "hunting" && " Carry it to the Christmas tree to check in."}</p>
+          {!hunter.checked_in_at && phase === "hunting" && <Button onClick={() => go("tree")}>Take it to the tree</Button>}
         </div>
       ) : (
         <>
@@ -75,16 +81,16 @@ export function GiftTab({ state, now, go, refresh, initialCode }: {
             </p>
           </div>
 
-          <div className="flex flex-col gap-2.5">
+          <div className="divide-y divide-cream/10 border-y border-cream/15">
             {hints.map((h) => {
               const open = hunter.level >= h.n;
               return (
-                <div key={h.n} className={`flex items-start gap-3 rounded-2xl border p-3.5 ${open ? "border-cream bg-cream text-ink" : "border-cream/15 bg-cream/5"}`}>
-                  <Icon name={open ? "bulb" : "lock"} className={open ? "text-berry-dark" : "text-gold"} />
+                <div key={h.n} className={`flex items-start gap-3 py-3 ${open ? "" : "text-cream/55"}`}>
+                  <Icon name={open ? "bulb" : "lock"} size={18} className={`mt-0.5 shrink-0 ${open ? "text-gold" : ""}`} />
                   <div>
-                    <p className="text-xs font-bold uppercase tracking-wide">Hint {h.n}{open ? " · unlocked" : ""}</p>
+                    <p className="text-[13px] font-semibold">Hint {h.n}{open ? " · unlocked" : ""}</p>
                     <p className="text-[15px] leading-snug">
-                      {open ? h.text || "Your Santa didn't write this one. Ask them in the chat!" : `Unlocks in ${clock(h.at - elapsed)}`}
+                      {open ? h.text || "Your Santa didn't write this one. Ask them in the chat!" : phase === "ended" ? "Not unlocked before the event ended." : `Unlocks in ${clock(h.at - elapsed)}`}
                     </p>
                   </div>
                 </div>
@@ -94,7 +100,7 @@ export function GiftTab({ state, now, go, refresh, initialCode }: {
 
           {phase === "hunting" && (
             <div className="flex gap-2.5">
-              <Button variant="ghost" className="flex-1" onClick={nudge}><Icon name="bell" size={18} />Nudge Santa</Button>
+              <Button variant="ghost" className="flex-1 whitespace-nowrap" onClick={nudge}><Icon name="bell" size={18} />Nudge Santa</Button>
               <Button variant="gold" className="flex-[1.3]" onClick={() => setScanOpen(true)}><Icon name="qr" size={18} />I found it!</Button>
             </div>
           )}
@@ -107,7 +113,7 @@ export function GiftTab({ state, now, go, refresh, initialCode }: {
       <Chat threadId={hunter.thread_id} as="hunter" otherLabel="Secret Santa" meLabel={`You · Hunter ${num(me?.number)}`}
         enabled={phase === "hunting"} disabledText="Chat is closed." />
 
-      {scanOpen && <FoundSheet initialCode={initialCode} onClose={() => setScanOpen(false)} onFound={async () => { setScanOpen(false); await refresh(); }} />}
+      {scanOpen && <FoundSheet initialCode={initialCode} onClose={() => setScanOpen(false)} onFound={async () => { setScanOpen(false); setJustFound(true); await refresh(); }} />}
     </>
   );
 }
@@ -133,7 +139,7 @@ function FoundSheet({ initialCode, onClose, onFound }: { initialCode?: string; o
   return (
     <div className="fixed inset-0 z-40 flex flex-col justify-end bg-[#04100c]/75" onClick={onClose}>
       <form role="dialog" aria-modal="true" aria-label="Confirm your gift" onSubmit={confirm} onClick={(e) => e.stopPropagation()}
-        className="pop mx-auto flex w-full max-w-md flex-col gap-3.5 rounded-t-[26px] bg-cream p-6 pb-8 text-ink">
+        className="pop mx-auto flex w-full max-w-md flex-col gap-3.5 rounded-t-2xl bg-cream p-6 pb-8 text-ink">
         <div className="flex items-center justify-between">
           <h2 className="font-serif text-2xl font-bold">Is this your gift?</h2>
           <button type="button" aria-label="Close" onClick={onClose} className="flex h-11 w-11 items-center justify-center"><Icon name="x" /></button>

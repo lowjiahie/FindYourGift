@@ -7,7 +7,7 @@ const playfair = Playfair_Display({ variable: "--font-playfair", subsets: ["lati
 const caveat = Caveat({ variable: "--font-caveat", subsets: ["latin"], weight: ["500", "700"] });
 
 export const metadata: Metadata = {
-  title: "FindYourGift",
+  title: "Christmas Gift Hunt",
   description: "A Secret Santa treasure hunt.",
 };
 
@@ -15,6 +15,7 @@ export const viewport: Viewport = {
   themeColor: "#0f3d2e",
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

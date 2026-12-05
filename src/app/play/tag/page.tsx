@@ -27,7 +27,7 @@ export default function TagPage() {
   return (
     <main className="mx-auto flex w-full max-w-md flex-col items-center gap-6 p-6">
       <div className="flex w-[300px] flex-col items-center gap-3 rounded-2xl border-4 border-dashed border-berry bg-white p-6 text-center text-ink">
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-berry">FindYourGift</p>
+        <p className="text-xs font-bold uppercase tracking-[0.2em] text-berry">{state.event.name}</p>
         <p className="font-serif text-6xl font-bold text-pine">{num(recipient_number)}</p>
         <QR value={url} size={180} label={`QR code for gift ${num(recipient_number)}`} />
         <p className="font-mono text-xl font-bold tracking-widest">{tag_code}</p>

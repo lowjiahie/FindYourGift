@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { errorText, supabase } from "@/lib/supabase";
 import { useSession } from "@/lib/useAuth";
-import { Button, Card, Snow, Spinner } from "@/components/ui";
+import { Button, Snow, Spinner } from "@/components/ui";
 import type { MyState } from "@/lib/types";
 
 /** Sends each signed-in account to the right place: players → /play, host → /host. */
@@ -35,15 +35,15 @@ export default function Home() {
     return (
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6 p-6">
         <Snow />
-        <Card className="relative flex flex-col gap-3">
+        <div className="relative flex flex-col gap-3">
           <h1 className="font-serif text-2xl font-bold">{error ? "Something went wrong" : "You're not on the guest list"}</h1>
-          <p className="text-ink-soft">{error ?? `${notInvited} isn't on this event's list. Use the email your invite was sent to, or ask the host to add you.`}</p>
-          <Button variant="line" onClick={() => supabase().auth.signOut().then(() => router.replace("/login"))}>
+          <p className="text-cream/75">{error ?? `${notInvited} isn't on this event's list. Use the email your invite was sent to, or ask the host to add you.`}</p>
+          <Button variant="ghost" onClick={() => supabase().auth.signOut().then(() => router.replace("/login"))}>
             Use another email
           </Button>
-        </Card>
+        </div>
       </main>
     );
 
-  return <Spinner label="Opening FindYourGift…" />;
+  return <Spinner label="Opening the game…" />;
 }

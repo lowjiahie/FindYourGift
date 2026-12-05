@@ -12,12 +12,16 @@ import { HideTab } from "@/components/play/HideTab";
 import { TreeTab } from "@/components/play/TreeTab";
 import { DrawReveal } from "@/components/play/DrawReveal";
 import type { Tab } from "@/lib/types";
+import { Check } from "lucide-react";
+import { Lights } from "@/components/Festive";
+import { stepsDone } from "@/lib/steps";
 
 const TABS: Tab[] = ["home", "gift", "hide", "tree"];
 
 export default function PlayPage() {
   const router = useRouter();
   const session = useSession();
+  const userId = session?.user.id;
   const { state, wall, error, refresh, offset } = useGame(!!session);
   const now = useNow(offset);
   const [tab, setTab] = useState<Tab>("home");
@@ -34,7 +38,7 @@ export default function PlayPage() {
 
   // Deep links from QR codes: /play?tab=gift&t=HOLLY-123 or /play?tab=tree&c=AB12CD34
   useEffect(() => {
-    if (!session) return;
+    if (!userId) return;
     const q = takePendingQuery();
     const t = q.get("tab") as Tab | null;
     /* eslint-disable react-hooks/set-state-in-effect -- reading the URL once on arrival */
@@ -42,15 +46,20 @@ export default function PlayPage() {
     setDeep({ t: q.get("t") ?? undefined, c: q.get("c") ?? undefined });
     /* eslint-enable react-hooks/set-state-in-effect */
     if (window.location.search) window.history.replaceState(null, "", "/play");
-  }, [session]);
+  }, [userId]);
 
   useEffect(() => {
     if (!state) return;
     if (!state.invited) router.replace(state.is_admin ? "/host" : "/");
   }, [state, router]);
 
+  const eventName = state?.event.name;
+  useEffect(() => {
+    if (eventName) document.title = eventName;
+  }, [eventName]);
+
   // Show the draw animation once per assignment.
-  const drawKey = state?.santa ? `${state.me?.number}-${state.santa.recipient_number}` : null;
+  const drawKey = state?.santa ? `${session?.user.id}-${state.santa.thread_id}-${state.santa.recipient_number}` : null;
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- depends on localStorage
     if (drawKey && localStorage.getItem("fyg-draw-seen") !== drawKey) setShowReveal(true);
@@ -66,6 +75,7 @@ export default function PlayPage() {
     hide: !!state.santa && !state.santa.hidden_at && (phase === "hiding" || phase === "hunting"),
     tree: !!state.hunter?.found_at && !state.hunter.checked_in_at,
   };
+  const done = stepsDone(state);
   const go = (t: Tab) => {
     setTab(t);
     window.scrollTo({ top: 0 });
@@ -74,45 +84,54 @@ export default function PlayPage() {
   return (
     <div className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col">
       <Snow />
-      <header className="sticky top-0 z-20 flex h-15 items-center justify-between border-b border-cream/10 bg-pine/95 px-5 py-3 backdrop-blur">
-        <span className="font-serif text-xl font-bold">FindYourGift</span>
+      <header className="sticky top-0 z-20 flex min-h-15 flex-wrap items-center justify-between gap-2 border-b border-cream/10 bg-pine/95 px-5 py-3 backdrop-blur">
+        <span className="min-w-0 truncate font-serif text-xl font-bold">{state.event.name}</span>
         {state.me?.number != null && (
-          <div className="flex gap-1.5">
-            <span className="rounded-full bg-cream px-3 py-1.5 text-[13px] font-semibold text-pine">Me {num(state.me.number)}</span>
-            {state.santa && (
-              <span className="rounded-full bg-berry px-3 py-1.5 text-[13px] font-semibold text-white">Santa {num(state.santa.recipient_number)}</span>
-            )}
-          </div>
+          <p className="text-sm text-cream/70">
+            I am <strong className="text-base text-cream">{num(state.me.number)}</strong>
+            {state.santa && <> · I send to <strong className="text-base text-gold">{num(state.santa.recipient_number)}</strong></>}
+          </p>
         )}
       </header>
+      <Lights />
 
-      <main className="relative z-10 flex flex-1 flex-col gap-5 px-5 pb-28 pt-5">
+      {/* no z-index here: it would trap bottom sheets underneath the nav bar */}
+      <main className="relative flex flex-1 flex-col gap-5 px-5 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-5">
         {error && <Notice tone="error">Connection trouble: {error}</Notice>}
-        {tab === "home" && <HomeTab state={state} wall={wall} now={now} go={go} />}
-        {tab === "gift" && <GiftTab state={state} now={now} go={go} refresh={refresh} initialCode={deep.t} />}
-        {tab === "hide" && <HideTab state={state} now={now} refresh={refresh} />}
-        {tab === "tree" && <TreeTab state={state} wall={wall} refresh={refresh} initialCode={deep.c} go={go} />}
+        {tab === "home" && <HomeTab state={state} wall={wall} now={now} go={go} refresh={refresh} />}
+        {tab === "gift" && <GiftTab key={state.hunter?.thread_id} state={state} now={now} go={go} refresh={refresh} initialCode={deep.t} />}
+        {tab === "hide" && <HideTab key={drawKey} state={state} now={now} refresh={refresh} />}
+        {tab === "tree" && <TreeTab key={state.hunter?.thread_id} state={state} wall={wall} refresh={refresh} initialCode={deep.c} go={go} />}
       </main>
 
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 mx-auto flex h-[76px] max-w-md border-t border-cream/10 bg-pine-dark px-1.5 pb-2">
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 mx-auto flex h-[calc(76px+env(safe-area-inset-bottom))] max-w-md border-t border-cream/10 bg-pine-dark px-1.5 pb-[calc(8px+env(safe-area-inset-bottom))]">
         {([
           ["home", "Home", "home"],
-          ["gift", "My Gift", "search"],
-          ["hide", "My Hide", "gift"],
+          ["hide", state.santa ? `Hide for ${num(state.santa.recipient_number)}` : "Hide", "gift"],
+          ["gift", "Find Mine", "search"],
           ["tree", "Tree", "tree"],
-        ] as const).map(([id, label, icon]) => (
+        ] as [Tab, string, "home" | "search" | "gift" | "tree"][]).map(([id, label, icon], i) => (
           <button key={id} onClick={() => go(id)} aria-current={tab === id ? "page" : undefined}
             className={`relative flex flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold ${tab === id ? "text-gold" : "text-cream/70"}`}>
             {dots[id] && <span className="absolute right-[calc(50%-18px)] top-2.5 h-2.5 w-2.5 rounded-full border-2 border-pine-dark bg-berry" aria-label="needs attention" />}
-            <Icon name={icon} size={24} />
-            {label}
+            {tab === id && <span aria-hidden="true" className="absolute inset-x-5 -top-px h-0.5 bg-gold" />}
+            <span className={`relative ${dots[id] ? "wiggle" : ""}`}>
+              <Icon name={icon} size={24} />
+            </span>
+            <span className="flex items-center gap-1">
+              <span aria-hidden="true" className={`flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold ${done[i] ? "bg-gold text-[#1b140a]" : tab === id ? "bg-cream text-pine" : "bg-cream/15"}`}>
+                {done[i] ? <Check size={11} strokeWidth={4} /> : i + 1}
+              </span>
+              {label}
+              {done[i] && <span className="sr-only">(done)</span>}
+            </span>
           </button>
         ))}
       </nav>
 
       {showReveal && state.santa && state.me?.number != null && (
         <DrawReveal me={state.me.number} santaFor={state.santa.recipient_number}
-          onDone={() => { localStorage.setItem("fyg-draw-seen", drawKey!); setShowReveal(false); go("hide"); }} />
+          onDone={() => { localStorage.setItem("fyg-draw-seen", drawKey!); setShowReveal(false); go("home"); }} />
       )}
     </div>
   );
