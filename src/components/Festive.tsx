@@ -29,3 +29,13 @@ export function Celebrate() {
     </div>
   );
 }
+
+/** Company logo on a white chip, so the blue stays readable on dark green. */
+export function CompanyLogo({ className = "" }: { className?: string }) {
+  return (
+    <span className={`inline-flex rounded-xl bg-white px-3 py-2 ${className}`}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- small static logo */}
+      <img src="/techcasys-logo.png" alt="Techcasys" width={120} height={36} />
+    </span>
+  );
+}

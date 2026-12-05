@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { errorText, supabase } from "@/lib/supabase";
 import { Button, Field, Snow } from "@/components/ui";
-import { Lights } from "@/components/Festive";
+import { CompanyLogo, Lights } from "@/components/Festive";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -83,6 +83,7 @@ export default function LoginPage() {
         {error && <p role="alert" className="mt-3 text-sm font-semibold text-[#ffc2cc]">{error}</p>}
       </div>
       <p className="relative text-center text-sm text-cream/70">You stay signed in on this phone. No passwords.</p>
+      <CompanyLogo className="relative self-center" />
     </main>
   );
 }

@@ -9,6 +9,7 @@ import { clock, num } from "@/lib/format";
 import type { WallData } from "@/lib/types";
 import { useNow } from "@/lib/useGame";
 import { QR } from "@/components/QR";
+import { CompanyLogo } from "@/components/Festive";
 import { Icon, Spinner } from "@/components/ui";
 
 /** Big screen by the tree. Open it from the host account. Shows hunters only, never who sent what. */
@@ -59,6 +60,7 @@ export default function WallPage() {
         <Link href="/host" className="flex min-h-11 items-center self-start rounded-xl border-[1.5px] border-cream/35 bg-cream/5 px-4 text-sm font-semibold hover:bg-cream/15">
           ← Host dashboard
         </Link>
+        <CompanyLogo className="self-start" />
         <div>
           <p className="text-sm font-bold uppercase tracking-[0.12em] text-gold">Live from the tree</p>
           <h1 className="font-serif text-5xl font-bold leading-tight">{wall.event.name}</h1>
