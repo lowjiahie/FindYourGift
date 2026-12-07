@@ -57,13 +57,6 @@ export function HomeTab({ state, wall, now, go, refresh }: {
         </Link>
       </header>
 
-      {me?.number != null && santa && (
-        <div className="flex items-center gap-3" aria-label="Your numbers">
-          <Badge label="You are" value={num(me.number)} tone="pine" />
-          <ArrowRight className="bob shrink-0 text-cream/50" aria-hidden="true" />
-          <Badge label="You buy for" value={R} tone="berry" />
-        </div>
-      )}
 
       <Progress done={stepsDone(state)} />
 
@@ -120,14 +113,6 @@ export function HomeTab({ state, wall, now, go, refresh }: {
   );
 }
 
-function Badge({ label, value, tone }: { label: string; value: string; tone: "pine" | "berry" }) {
-  return (
-    <div className={`flex flex-1 items-center gap-3 rounded-2xl px-3 py-2.5 shadow ${tone === "pine" ? "bg-pine-light/60" : "bg-berry"}`}>
-      <span className={`font-serif text-3xl font-bold leading-none ${tone === "pine" ? "text-gold" : "text-white"}`}>{value}</span>
-      <span className="text-[11px] font-bold uppercase leading-tight tracking-wider text-white/80">{label}</span>
-    </div>
-  );
-}
 
 function Stat({ icon: Icon, label, value, total, text, live }: {
   icon: LucideIcon; label: string; value?: number; total?: number; text?: string; live?: boolean;

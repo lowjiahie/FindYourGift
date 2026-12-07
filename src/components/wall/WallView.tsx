@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft, Camera, Clock, Gift, Hourglass, KeyRound, PartyPopper, QrCode, Snowflake,
+  ArrowLeft, Camera, Clock, Gift, Heart, Hourglass, KeyRound, Lightbulb, PartyPopper, Undo2, QrCode, Snowflake,
   Sparkles, Timer, type LucideIcon,
 } from "lucide-react";
 import { checkinPhotoUrl } from "@/lib/supabase";
@@ -28,7 +28,7 @@ export function WallView({ wall, now, toast }: { wall: WallData; now: number; to
       {toast && <Spotlight r={toast} />}
 
       <div className="relative z-10 grid min-h-[calc(100dvh-16px)] grid-cols-1 gap-8 px-8 pb-6 pt-4 lg:grid-cols-[minmax(320px,420px)_minmax(0,1fr)_minmax(280px,340px)]">
-        {/* left: title, counter, tree, how to claim */}
+        {/* left: title, counter, how to claim */}
         <section className="flex flex-col gap-4">
           <div className="flex items-center justify-between gap-3">
             <Link href="/host" className="flex min-h-11 items-center gap-1.5 rounded-xl border-[1.5px] border-cream/35 bg-cream/5 px-3 text-sm font-semibold hover:bg-cream/15">
@@ -58,7 +58,8 @@ export function WallView({ wall, now, toast }: { wall: WallData; now: number; to
             </p>
           </div>
 
-          <BigTree progress={pct / 100} gifts={waiting} done={phase === "ended" || (wall.total > 0 && waiting === 0)} />
+          <Baubles />
+          <Ticker wall={wall} />
 
           {(phase === "hunting" || phase === "hiding") && (
             <div className="mt-auto flex flex-col gap-2.5 rounded-3xl bg-cream px-5 py-4 text-ink shadow-2xl">
@@ -74,7 +75,7 @@ export function WallView({ wall, now, toast }: { wall: WallData; now: number; to
         {/* centre: the photo wall is the star of the show */}
         <PhotoWall recent={wall.recent} now={now} />
 
-        {/* right: latest check-ins */}
+        {/* right: latest check-ins, then the tree */}
         <section className="flex flex-col gap-6">
           <div className="flex flex-col gap-3">
             <h2 className="flex items-center gap-2 font-serif text-3xl font-bold"><Sparkles size={24} className="sparkle text-gold" aria-hidden="true" /> Just claimed</h2>
@@ -88,13 +89,16 @@ export function WallView({ wall, now, toast }: { wall: WallData; now: number; to
               <p className="flex items-center gap-2 text-cream/70"><Hourglass size={18} className="spin-slow" aria-hidden="true" /> Nobody yet. Who will be first?</p>
             )}
             <ul className="flex flex-col">
-              {wall.recent.slice(1, 10).map((r) => (
+              {wall.recent.slice(1, 6).map((r) => (
                 <li key={`${r.number}-${r.checked_in_at}`} className="flex items-center gap-2 border-b border-cream/15 py-2.5">
                   <Gift size={16} className="text-gold" aria-hidden="true" /> {first(r.name)} {num(r.number)}
                   <span className="ml-auto text-sm tabular-nums text-cream/60">{r.seconds != null ? clock(r.seconds) : ""}</span>
                 </li>
               ))}
             </ul>
+          </div>
+          <div className="mt-auto">
+            <BigTree progress={pct / 100} gifts={waiting} done={phase === "ended" || (wall.total > 0 && waiting === 0)} />
           </div>
         </section>
       </div>
@@ -103,6 +107,63 @@ export function WallView({ wall, now, toast }: { wall: WallData; now: number; to
 }
 
 const first = (name: string) => name.split(" ")[0];
+
+/** A row of baubles hanging on strings, gently swinging. Decorative only. */
+function Baubles() {
+  const balls = [
+    { color: "#c8102e", len: 34, size: 34 },
+    { color: "#d4a64a", len: 62, size: 28 },
+    { color: "#3fa877", len: 22, size: 38 },
+    { color: "#8ecbff", len: 50, size: 26 },
+    { color: "#c8102e", len: 30, size: 32 },
+    { color: "#d4a64a", len: 56, size: 30 },
+  ];
+  return (
+    <div aria-hidden="true" className="-mt-2 flex h-28 justify-around">
+      {balls.map((b, i) => (
+        <span key={i} className="swing flex flex-col items-center" style={{ animationDelay: `${-i * 0.55}s`, animationDuration: `${2.8 + (i % 3) * 0.5}s` }}>
+          <span className="w-px bg-cream/40" style={{ height: b.len }} />
+          <span className="h-2 w-3 rounded-sm bg-[#c9a24a]" />
+          <span className="relative rounded-full shadow-lg" style={{ width: b.size, height: b.size, background: `radial-gradient(circle at 32% 30%, #ffffffcc 0 12%, ${b.color} 40%, #00000055 100%)` }}>
+            <Sparkles size={10} className="sparkle absolute right-1 top-1 text-white" style={{ animationDelay: `${i * 0.4}s` }} />
+          </span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** Live facts and friendly tips, one at a time. */
+function Ticker({ wall }: { wall: WallData }) {
+  const [i, setI] = useState(0);
+  const out = Math.max(0, wall.total - wall.found);
+  const items: { icon: LucideIcon; text: string }[] = [
+    ...(wall.event.phase === "hunting" ? [{ icon: QrCode, text: `${wall.found} cards found · ${out} still out there` }] : []),
+    ...(wall.event.phase === "hiding" ? [{ icon: QrCode, text: `${wall.hidden} of ${wall.total} QR cards hidden so far` }] : []),
+    ...(wall.fastest ? [{ icon: Timer, text: `Fastest finder: ${first(wall.fastest.name)} ${num(wall.fastest.number)} · ${clock(wall.fastest.seconds)}` }] : []),
+    { icon: Camera, text: "Stuck? Your Santa can reveal a photo of the spot" },
+    { icon: Undo2, text: "Wrong card? Put it back exactly where you found it" },
+    { icon: Lightbulb, text: `Hint 2 opens at ${wall.event.hint2_after_min ?? 15} min, hint 3 at ${wall.event.hint3_after_min ?? 30} min` },
+    { icon: Heart, text: "Got your gift? Thank your Santa in the Tree tab" },
+  ];
+  useEffect(() => {
+    const t = setInterval(() => setI((n) => n + 1), 5000);
+    return () => clearInterval(t);
+  }, []);
+  const at = i % items.length;
+  const { icon: Icon, text } = items[at];
+  return (
+    <div className="flex flex-col gap-3 rounded-3xl border border-gold/30 bg-pine-dark/60 px-5 py-4" aria-live="polite">
+      <div key={at} className="fade-in flex min-h-16 items-center gap-4">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gold text-[#1b140a]"><Icon size={24} aria-hidden="true" /></span>
+        <p className="text-xl font-semibold leading-snug">{text}</p>
+      </div>
+      <div className="flex justify-center gap-1.5" aria-hidden="true">
+        {items.map((_, n) => <span key={n} className={`h-1.5 rounded-full transition-all duration-500 ${n === at ? "w-6 bg-gold" : "w-1.5 bg-cream/25"}`} />)}
+      </div>
+    </div>
+  );
+}
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** A decorated tree: twinkling bulbs, a star that glows brighter as gifts are claimed, and the gifts still waiting under it. */
@@ -115,11 +176,14 @@ function BigTree({ progress, gifts, done }: { progress: number; gifts: number; d
   const shown = Math.min(gifts, 14);
   return (
     <div className="relative flex w-full flex-col items-center" aria-label={`Christmas tree. ${gifts} gifts still waiting.`} role="img">
-      <span aria-hidden="true" className="pointer-events-none absolute -right-2 bottom-8 z-10 flex flex-col items-start">
-        <span className="bubble mb-1 ml-10 whitespace-nowrap rounded-2xl rounded-bl-sm bg-cream px-3 py-1 font-hand text-xl text-ink shadow-xl">Merry Christmas!</span>
+      <span aria-hidden="true" className="pointer-events-none absolute -left-3 bottom-8 z-10 text-7xl leading-none drop-shadow-xl">
+        <span className="sway-slow inline-block">🦌</span>
+      </span>
+      <span aria-hidden="true" className="pointer-events-none absolute -right-3 bottom-8 z-10 flex flex-col items-end">
+        <span className="bubble mb-1 mr-8 whitespace-nowrap rounded-2xl rounded-br-sm bg-cream px-3 py-1 font-hand text-xl text-ink shadow-xl">Merry Christmas!</span>
         <span className="sway-slow text-8xl leading-none drop-shadow-xl">⛄</span>
       </span>
-      <svg viewBox="0 0 400 470" className="w-full max-h-[18vh]">
+      <svg viewBox="0 0 400 470" className="w-full max-h-[34vh]">
         <defs>
           <linearGradient id="tree" x1="0" x2="1">
             <stop offset="0" stopColor="#2f8f62" /><stop offset="0.5" stopColor="#1e6b4f" /><stop offset="1" stopColor="#174f3a" />
@@ -140,7 +204,7 @@ function BigTree({ progress, gifts, done }: { progress: number; gifts: number; d
         </g>
       </svg>
       {/* gifts still waiting under the tree */}
-      <div className="-mt-7 flex max-w-[320px] flex-wrap items-end justify-center gap-1">
+      <div className="-mt-8 flex max-w-[300px] flex-wrap items-end justify-center gap-1">
         {Array.from({ length: shown }, (_, i) => (
           <Gift key={i} size={i % 3 === 0 ? 26 : 20} strokeWidth={1.6} aria-hidden="true"
             className="bob drop-shadow" style={{ color: ["#ff5a6e", "#ffd166", "#8ecbff", "#fff8ec", "#7ee0a8"][i % 5], animationDelay: `${(i % 7) * 0.3}s` }} />
@@ -155,7 +219,7 @@ function BigTree({ progress, gifts, done }: { progress: number; gifts: number; d
   );
 }
 
-/** Santa flying over now and then, a snowman and a peeking reindeer in the corners. Decorative only. */
+/** Santa's sleigh flying over now and then. Decorative only. */
 function Characters() {
   return (
     <div aria-hidden="true">
@@ -167,9 +231,6 @@ function Characters() {
         <span className="ml-4 inline-block -scale-x-100">🦌</span>
         <span className="ml-1 inline-block -scale-x-100">🦌</span>
         <span className="ml-1 inline-block -scale-x-100">🦌</span>
-      </div>
-      <div className="pointer-events-none fixed -bottom-1 right-8 z-20 overflow-hidden">
-        <span className="peek block text-[6rem] leading-none drop-shadow-xl">🦌</span>
       </div>
     </div>
   );

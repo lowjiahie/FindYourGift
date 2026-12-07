@@ -251,6 +251,16 @@ button:not(:disabled):active {
   62%, 92% { opacity: 1; scale: 1; }
 }
 
+/* Baubles hanging on strings. */
+.swing {
+  transform-origin: 50% 0;
+  animation: swing 3.2s ease-in-out infinite alternate;
+}
+@keyframes swing {
+  from { rotate: -9deg; }
+  to { rotate: 9deg; }
+}
+
 /* ---- guide page motion ---- */
 .reveal {
   opacity: 0;
@@ -345,6 +355,7 @@ button:not(:disabled):active {
   .kenburns,
   .fade-in,
   .sway-slow,
+  .swing,
   .peek,
   .bubble,
   .spin-slow,

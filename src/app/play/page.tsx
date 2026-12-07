@@ -139,9 +139,20 @@ export default function PlayPage() {
       <header className="sticky top-0 z-20 flex min-h-15 flex-wrap items-center justify-between gap-2 border-b border-cream/10 bg-pine/95 px-5 py-3 backdrop-blur">
         <span className="min-w-0 truncate font-serif text-xl font-bold">{state.event.name}</span>
         {state.me?.number != null && (
-          <p className="text-sm text-cream/70">
-            I am <strong className="text-base text-cream">{num(state.me.number)}</strong>
-            {state.santa && <> · I send to <strong className="text-base text-gold">{num(state.santa.recipient_number)}</strong></>}
+          <p className="flex items-center gap-1.5" aria-label={`You are ${num(state.me.number)}${state.santa ? `, you buy for ${num(state.santa.recipient_number)}` : ""}`}>
+            <span className="flex items-baseline gap-1 rounded-lg bg-pine-light/70 px-2 py-1">
+              <strong className="font-serif text-lg leading-none text-gold">{num(state.me.number)}</strong>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-white/75">You are</span>
+            </span>
+            {state.santa && (
+              <>
+                <span aria-hidden="true" className="text-cream/50">→</span>
+                <span className="flex items-baseline gap-1 rounded-lg bg-berry px-2 py-1">
+                  <strong className="font-serif text-lg leading-none text-white">{num(state.santa.recipient_number)}</strong>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-white/80">You buy for</span>
+                </span>
+              </>
+            )}
           </p>
         )}
       </header>
