@@ -27,9 +27,9 @@ export function WallView({ wall, now, toast }: { wall: WallData; now: number; to
       <Characters />
       {toast && <Spotlight r={toast} />}
 
-      <div className="relative z-10 grid min-h-[calc(100dvh-16px)] grid-cols-1 gap-8 p-8 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)_minmax(280px,340px)]">
+      <div className="relative z-10 grid min-h-[calc(100dvh-16px)] grid-cols-1 gap-8 px-8 pb-6 pt-4 lg:grid-cols-[minmax(320px,420px)_minmax(0,1fr)_minmax(280px,340px)]">
         {/* left: title, counter, tree, how to claim */}
-        <section className="flex flex-col gap-6">
+        <section className="flex flex-col gap-4">
           <div className="flex items-center justify-between gap-3">
             <Link href="/host" className="flex min-h-11 items-center gap-1.5 rounded-xl border-[1.5px] border-cream/35 bg-cream/5 px-3 text-sm font-semibold hover:bg-cream/15">
               <ArrowLeft size={16} aria-hidden="true" /> Host
@@ -38,13 +38,13 @@ export function WallView({ wall, now, toast }: { wall: WallData; now: number; to
           </div>
           <div>
             <p className="flex items-center gap-2 text-sm font-bold uppercase tracking-[0.15em] text-gold"><span className="live-dot h-2.5 w-2.5 rounded-full bg-berry" aria-hidden="true" /> Live from the tree</p>
-            <h1 className="font-serif text-4xl font-bold leading-tight">{wall.event.name}</h1>
+            <h1 className="font-serif text-[2rem] font-bold leading-tight">{wall.event.name}</h1>
           </div>
 
-          <div className="flex flex-col gap-3 rounded-3xl bg-pine-dark/70 p-5">
+          <div className="flex flex-col gap-2 rounded-3xl bg-pine-dark/70 px-5 py-4">
             <p className="flex items-center gap-2 text-sm font-semibold text-cream/75"><Gift size={18} className="text-gold" aria-hidden="true" /> Gifts claimed</p>
             <p className="flex items-baseline gap-3">
-              <span key={wall.checked_in} className="pop font-serif text-7xl font-bold leading-none text-gold">{wall.checked_in}</span>
+              <span key={wall.checked_in} className="pop font-serif text-6xl font-bold leading-none text-gold">{wall.checked_in}</span>
               <span className="text-3xl text-cream/70">/ {wall.total}</span>
             </p>
             <div className="h-4 overflow-hidden rounded-full bg-cream/10">
@@ -61,12 +61,12 @@ export function WallView({ wall, now, toast }: { wall: WallData; now: number; to
           <BigTree progress={pct / 100} gifts={waiting} done={phase === "ended" || (wall.total > 0 && waiting === 0)} />
 
           {(phase === "hunting" || phase === "hiding") && (
-            <div className="mt-auto grid grid-cols-2 gap-2 rounded-3xl bg-cream p-4 text-ink shadow-2xl">
-              <p className="col-span-2 font-serif text-xl font-bold">How to claim</p>
+            <div className="mt-auto flex flex-col gap-2.5 rounded-3xl bg-cream px-5 py-4 text-ink shadow-2xl">
+              <p className="font-serif text-3xl font-bold">How to claim</p>
               <HowStep icon={QrCode} n={1}>Find <b>your</b> QR card</HowStep>
-              <HowStep icon={KeyRound} n={2}>Scan it for your code</HowStep>
-              <HowStep icon={Gift} n={3}>Find the gift with it</HowStep>
-              <HowStep icon={Camera} n={4}>Type it in + photo</HowStep>
+              <HowStep icon={KeyRound} n={2}>Scan it to get your code</HowStep>
+              <HowStep icon={Gift} n={3}>Find the gift with that code</HowStep>
+              <HowStep icon={Camera} n={4}>Type it in + snap a photo</HowStep>
             </div>
           )}
         </section>
@@ -115,11 +115,11 @@ function BigTree({ progress, gifts, done }: { progress: number; gifts: number; d
   const shown = Math.min(gifts, 14);
   return (
     <div className="relative flex w-full flex-col items-center" aria-label={`Christmas tree. ${gifts} gifts still waiting.`} role="img">
-      <span aria-hidden="true" className="pointer-events-none absolute -right-1 bottom-16 z-10 flex flex-col items-start">
-        <span className="bubble -mb-1 ml-8 whitespace-nowrap rounded-2xl rounded-bl-sm bg-cream px-3 py-1 font-hand text-xl text-ink shadow-xl">Merry Christmas!</span>
-        <span className="sway-slow text-7xl leading-none drop-shadow-xl">⛄</span>
+      <span aria-hidden="true" className="pointer-events-none absolute -right-2 bottom-8 z-10 flex flex-col items-start">
+        <span className="bubble mb-1 ml-10 whitespace-nowrap rounded-2xl rounded-bl-sm bg-cream px-3 py-1 font-hand text-xl text-ink shadow-xl">Merry Christmas!</span>
+        <span className="sway-slow text-8xl leading-none drop-shadow-xl">⛄</span>
       </span>
-      <svg viewBox="0 0 400 470" className="w-full max-h-[26vh]">
+      <svg viewBox="0 0 400 470" className="w-full max-h-[18vh]">
         <defs>
           <linearGradient id="tree" x1="0" x2="1">
             <stop offset="0" stopColor="#2f8f62" /><stop offset="0.5" stopColor="#1e6b4f" /><stop offset="1" stopColor="#174f3a" />
@@ -306,10 +306,10 @@ function PhotoWall({ recent, now }: { recent: Recent[]; now: number }) {
 
 function HowStep({ icon: Icon, n, children }: { icon: LucideIcon; n: number; children: React.ReactNode }) {
   return (
-    <p className="flex items-center gap-2 text-[14px] leading-tight">
-      <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-pine text-gold">
-        <Icon size={17} aria-hidden="true" />
-        <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-berry text-[10px] font-bold text-white">{n}</span>
+    <p className="flex items-center gap-4 text-[22px] font-medium leading-snug">
+      <span className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-pine text-gold">
+        <Icon size={28} aria-hidden="true" />
+        <span className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-berry text-sm font-bold text-white">{n}</span>
       </span>
       <span>{children}</span>
     </p>
