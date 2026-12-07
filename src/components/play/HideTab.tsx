@@ -53,7 +53,7 @@ export function HideTab({ state, now, refresh, onSeen }: {
           </div>
         </div>
         <Link href="/play/tag" className="inline-flex min-h-11 items-center gap-2 self-start text-sm font-semibold text-gold underline">
-          <Icon name="print" size={18} /> Print the QR card
+          <Icon name="print" size={18} /> Lost the card? Print it yourself
         </Link>
       </section>
 

@@ -28,7 +28,7 @@ export function WishCard({ wish, open, refresh }: { wish: string | null; open: b
 
   return (
     <section className="flex flex-col gap-2 border-t border-cream/15 pt-4">
-      <h2 className="font-bold">My gift wish</h2>
+      <h2 id="my-wish" className="scroll-mt-24 font-bold">My gift wish</h2>
       {showForm ? (
         <form onSubmit={save} className="flex flex-col gap-2.5">
           <label htmlFor="wish" className="text-[13px] text-cream/70">
@@ -36,7 +36,7 @@ export function WishCard({ wish, open, refresh }: { wish: string | null; open: b
           </label>
           <textarea id="wish" rows={3} maxLength={300} value={draft} onChange={(e) => setDraft(e.target.value)}
             placeholder="e.g. A cosy mug, dark chocolate, anything with cats"
-            className="w-full resize-none rounded-lg border-[1.5px] border-[#c9bfae] bg-white px-4 py-3 text-base text-ink" />
+            className="w-full scroll-mt-32 resize-none rounded-lg border-[1.5px] border-[#c9bfae] bg-white px-4 py-3 text-base text-ink" />
           {err && <Notice tone="error">{err}</Notice>}
           <Button disabled={busy || (!draft.trim() && !wish)}>{busy ? "Saving…" : "Save my wish"}</Button>
           {wish && <button type="button" onClick={() => setEditing(false)} className="min-h-11 text-sm font-semibold text-gold underline">Cancel</button>}

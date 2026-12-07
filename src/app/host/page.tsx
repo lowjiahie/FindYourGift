@@ -91,6 +91,7 @@ export default function HostPage() {
       <header className="flex items-center justify-between gap-3">
         <h1 className="min-w-0 truncate font-serif text-2xl font-bold">{ev.name}</h1>
         <div className="flex shrink-0 items-center gap-4 text-sm font-semibold">
+          <Link href="/guide" target="_blank" className="inline-flex min-h-11 items-center text-gold">Guide</Link>
           <Link href="/wall" target="_blank" className="inline-flex min-h-11 items-center gap-1.5 text-gold">
             <Icon name="tree" size={18} /> Big screen
           </Link>

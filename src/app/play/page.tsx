@@ -122,9 +122,15 @@ export default function PlayPage() {
     if (remindKey) sessionStorage.setItem(remindKey, "1");
     setRemindClosed(remindKey);
   };
-  const go = (t: Tab) => {
+  const go = (t: Tab, target?: string) => {
     setTab(t);
-    window.scrollTo({ top: 0 });
+    if (!target) return window.scrollTo({ top: 0 });
+    // Wait for the tab to render, then bring the field into view and put the cursor in it.
+    setTimeout(() => {
+      const el = document.getElementById(target);
+      el?.scrollIntoView({ block: "center", behavior: "smooth" });
+      el?.focus({ preventScroll: true });
+    }, 60);
   };
 
   return (

@@ -8,7 +8,7 @@ import { StepList } from "./Checklist";
 
 /** Pop-up of what is still left to do, shown when the app opens and when the event moves on. */
 export function Reminder({ steps, phase, go, refresh, onClose }: {
-  steps: Step[]; phase: Phase; go: (t: Tab) => void; refresh: () => Promise<void>; onClose: () => void;
+  steps: Step[]; phase: Phase; go: (t: Tab, target?: string) => void; refresh: () => Promise<void>; onClose: () => void;
 }) {
   const urgent = phase === "hunting" && steps.some((s) => s.key === "hidden" || s.key === "at_tree");
   return (
@@ -24,7 +24,7 @@ export function Reminder({ steps, phase, go, refresh, onClose }: {
             </p>
           </div>
         </div>
-        <StepList steps={steps} tone="light" refresh={refresh} go={(t) => { onClose(); go(t); }} />
+        <StepList steps={steps} tone="light" refresh={refresh} go={(t, target) => { onClose(); go(t, target); }} />
         <Button onClick={onClose}>Got it</Button>
       </div>
     </div>

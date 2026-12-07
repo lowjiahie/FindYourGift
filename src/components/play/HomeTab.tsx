@@ -4,9 +4,10 @@ import { clock, num, phaseLabel } from "@/lib/format";
 import type { MyState, WallData } from "@/lib/types";
 import type { Tab } from "@/lib/types";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui";
-import { MapPin, TreePine, Wallet } from "lucide-react";
+import { BookOpen, MapPin, TreePine, Wallet } from "lucide-react";
 import { WishCard } from "./WishCard";
 import { Progress } from "./Progress";
 import { stepsDone } from "@/lib/steps";
@@ -14,7 +15,7 @@ import { playerChecklist } from "@/lib/checklist";
 import { Checklist } from "./Checklist";
 
 export function HomeTab({ state, wall, now, go, refresh }: {
-  state: MyState; wall: WallData | null; now: number; go: (t: Tab) => void; refresh: () => Promise<void>;
+  state: MyState; wall: WallData | null; now: number; go: (t: Tab, target?: string) => void; refresh: () => Promise<void>;
 }) {
   const router = useRouter();
   const { event, santa, hunter, me } = state;
@@ -35,9 +36,14 @@ export function HomeTab({ state, wall, now, go, refresh }: {
 
   return (
     <>
-      <div>
-        <h1 className="font-serif text-2xl font-bold">Hi {me?.name?.split(" ")[0]}</h1>
-        <p className="text-sm text-cream/70">{phaseLabel[phase]}</p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="font-serif text-2xl font-bold">Hi {me?.name?.split(" ")[0]}</h1>
+          <p className="text-sm text-cream/70">{phaseLabel[phase]}</p>
+        </div>
+        <Link href="/guide" className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-cream/30 px-3 text-sm font-semibold hover:bg-cream/10">
+          <BookOpen size={16} aria-hidden="true" /> How it works
+        </Link>
       </div>
 
       <Progress done={stepsDone(state)} />

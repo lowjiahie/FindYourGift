@@ -8,7 +8,7 @@ import type { Tab } from "@/lib/types";
 
 /** One list of steps: tap a box to tick it yourself, or jump to where it gets done. */
 export function StepList({ steps, go, refresh, tone = "dark" }: {
-  steps: Step[]; go: (t: Tab) => void; refresh: () => Promise<void>; tone?: "dark" | "light";
+  steps: Step[]; go: (t: Tab, target?: string) => void; refresh: () => Promise<void>; tone?: "dark" | "light";
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -44,7 +44,7 @@ export function StepList({ steps, go, refresh, tone = "dark" }: {
               <span className="sr-only">{s.done ? " (done)" : " (to do)"}</span>
             </span>
             {!s.done && s.tab && !s.manual && (
-              <button type="button" onClick={() => go(s.tab!)} aria-label={`Go: ${s.label}`}
+              <button type="button" onClick={() => go(s.tab!, s.target)} aria-label={`Go: ${s.label}`}
                 className={`flex h-10 shrink-0 items-center gap-0.5 rounded-lg px-2 text-sm font-semibold ${light ? "text-berry" : "text-gold"}`}>
                 Go <ChevronRight size={16} aria-hidden="true" />
               </button>
@@ -59,7 +59,7 @@ export function StepList({ steps, go, refresh, tone = "dark" }: {
 
 /** The checklist card on the Home tab. */
 export function Checklist({ santa, hunter, recipient, go, refresh }: {
-  santa: Step[]; hunter: Step[]; recipient: string; go: (t: Tab) => void; refresh: () => Promise<void>;
+  santa: Step[]; hunter: Step[]; recipient: string; go: (t: Tab, target?: string) => void; refresh: () => Promise<void>;
 }) {
   if (!santa.length && !hunter.length) return null;
   const all = [...santa, ...hunter].filter((s) => !s.optional);
