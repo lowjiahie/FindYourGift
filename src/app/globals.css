@@ -143,7 +143,97 @@ button:not(:disabled):active {
     opacity: 1;
   }
 }
+/* ---- guide page motion ---- */
+.reveal {
+  opacity: 0;
+  transform: translateY(28px) scale(0.98);
+  transition: opacity 0.6s ease-out, transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.reveal.in {
+  opacity: 1;
+  transform: none;
+}
+/* Illustrations only move while their card is on screen. */
+.reveal:not(.in) * {
+  animation-play-state: paused !important;
+}
+.bob {
+  animation: bob 2.4s ease-in-out infinite;
+}
+@keyframes bob {
+  50% { transform: translateY(-7px); }
+}
+.sway {
+  animation: sway 3s ease-in-out infinite;
+  transform-origin: 50% 0;
+}
+@keyframes sway {
+  0%, 100% { rotate: -4deg; }
+  50% { rotate: 3deg; }
+}
+.scanline {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--color-berry);
+  box-shadow: 0 0 10px 2px rgb(200 16 46 / 0.6);
+  animation: scan 1.8s ease-in-out infinite alternate;
+}
+@keyframes scan {
+  from { top: 10%; }
+  to { top: 86%; }
+}
+.appear {
+  opacity: 0;
+  animation: appear 4.5s ease-out infinite;
+}
+@keyframes appear {
+  0%, 8% { opacity: 0; transform: translateY(8px) scale(0.9); }
+  16%, 85% { opacity: 1; transform: none; }
+  100% { opacity: 0; }
+}
+.tick {
+  animation: tick 4.5s ease-out infinite;
+}
+@keyframes tick {
+  0%, 10% { background: transparent; border-color: rgb(31 42 36 / 0.4); }
+  20%, 90% { background: var(--color-gold); border-color: var(--color-gold); }
+  100% { background: transparent; }
+}
+.sparkle {
+  animation: sparkle 1.6s ease-in-out infinite;
+}
+@keyframes sparkle {
+  0%, 100% { opacity: 0.2; transform: scale(0.6); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+.drop-in {
+  animation: drop-in 3.6s ease-in-out infinite;
+}
+@keyframes drop-in {
+  0% { opacity: 0; transform: translateY(-26px); }
+  20%, 80% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .bob,
+  .sway,
+  .scanline,
+  .appear,
+  .tick,
+  .sparkle,
+  .drop-in {
+    animation: none;
+    opacity: 1;
+  }
   .flake,
   .confetti {
     display: none;
