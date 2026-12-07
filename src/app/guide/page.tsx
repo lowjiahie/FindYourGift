@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { Lights } from "@/components/Festive";
 import { Snow } from "@/components/ui";
+import { BackButton } from "@/components/BackButton";
 
 export const metadata: Metadata = { title: "How it works", description: "The Secret Santa treasure hunt, step by step." };
 
@@ -15,7 +16,9 @@ export default function GuidePage() {
       <Snow />
       <div className="absolute inset-x-0 top-0"><Lights /></div>
 
-      <header className="relative flex flex-col gap-3 pt-8 text-center">
+      <div className="relative z-10 pt-7"><BackButton /></div>
+
+      <header className="relative flex flex-col gap-3 text-center">
         <p className="text-sm font-semibold uppercase tracking-[0.15em] text-gold">Event guide</p>
         <h1 className="font-serif text-4xl font-bold leading-tight">How the gift hunt works</h1>
         <p className="text-cream/80">Everyone is a Secret Santa and a hunter at the same time. Names stay secret: you only ever see numbers.</p>
