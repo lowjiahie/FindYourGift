@@ -40,14 +40,14 @@ export function DrawReveal({ me, santaFor, onDone }: { me: number; santaFor: num
             <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl bg-pine font-serif text-4xl font-bold text-gold">{num(me)}</div>
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">You are</p>
-              <p className="text-[15px] leading-snug">A gift tagged <strong>{num(me)}</strong> will be hidden for you. Find it.</p>
+              <p className="text-[15px] leading-snug">A QR card marked <strong>{num(me)}</strong> will be hidden for you. Find it to unlock your gift.</p>
             </div>
           </div>
           <div className="flex items-center gap-4 rounded-3xl bg-berry p-5 text-left text-white">
             <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl bg-cream font-serif text-4xl font-bold text-berry">{num(santaFor)}</div>
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-[#ffe0e5]">You send a gift to</p>
-              <p className="text-[15px] leading-snug">Just a number. Buy a gift for <strong>{num(santaFor)}</strong>, hide it, and leave a sticky note.</p>
+              <p className="text-[15px] leading-snug">Just a number. Buy a gift for <strong>{num(santaFor)}</strong>, hide their QR card and leave a sticky note.</p>
             </div>
           </div>
           <p className="text-sm text-cream/75">Nobody knows who anyone is, and it stays that way.</p>

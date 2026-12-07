@@ -14,7 +14,10 @@ export type SantaJob = {
   thread_id: string;
   recipient_number: number;
   recipient_wish?: string | null;
+  /** Public code on the QR card the Santa hides. */
   tag_code: string;
+  /** Private code on the sticker on the gift under the tree. */
+  private_code: string;
   note: string | null;
   hint2: string | null;
   hint3: string | null;
@@ -24,6 +27,7 @@ export type SantaJob = {
   found_at: string | null;
   checked_in_at: string | null;
   thanks: string | null;
+  last_in: number | null;
 };
 
 export type HunterJob = {
@@ -32,10 +36,14 @@ export type HunterJob = {
   note: string | null;
   hint2: string | null;
   hint3: string | null;
+  has_photo_hint: boolean;
   santa_ready: boolean;
   found_at: string | null;
+  /** Only once the hunter has found and scanned their own QR card. */
+  private_code: string | null;
   checked_in_at: string | null;
   thanks: string | null;
+  last_in: number | null;
 };
 
 export type MyState = {
@@ -43,7 +51,7 @@ export type MyState = {
   is_admin: boolean;
   now?: string;
   event: EventInfo;
-  me?: { name: string; number: number | null; wish?: string | null };
+  me?: { name: string; number: number | null; wish?: string | null; draw_seen?: boolean };
   santa?: SantaJob | null;
   hunter?: HunterJob | null;
 };
@@ -68,6 +76,8 @@ export type HostRow = {
   joined: boolean;
   is_me: boolean;
   hid_gift: boolean;
+  /** Their own Santa job: clues not started, saved as a draft, or submitted (card hidden). */
+  clues: "none" | "draft" | "submitted" | null;
   has_gift: boolean;
   gift_ready: boolean;
   level: number | null;

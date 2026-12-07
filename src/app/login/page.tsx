@@ -29,10 +29,23 @@ export default function LoginPage() {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const { error } = await supabase().auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true } });
-    setBusy(false);
-    if (error) setError(errorText(error));
-    else setStep("code");
+    try {
+      // Only emails on the guest list (or hosts) may get a code.
+      const res = await fetch("/api/login-code", {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: email.trim() }),
+      });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        throw new Error(json.error ?? "Could not send a code. Try again.");
+      }
+      const { error } = await supabase().auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: false } });
+      if (error) throw error;
+      setStep("code");
+    } catch (e2) {
+      setError(errorText(e2));
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function verify(e: React.FormEvent) {

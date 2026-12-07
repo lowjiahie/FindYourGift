@@ -1,15 +1,17 @@
-import { Check, Dices, Gift, Search, TreePine } from "lucide-react";
+import { Check, Dices, Gift, Search, TreePine, type LucideIcon } from "lucide-react";
 import { stepNames } from "@/lib/steps";
 
-const icons = [Dices, Gift, Search, TreePine];
+const playerSteps: { name: string; icon: LucideIcon }[] = [Dices, Gift, Search, TreePine].map((icon, i) => ({ name: stepNames[i], icon }));
 
-/** Four named stages: ticked when done, red for the one to do now. */
-export function Progress({ done }: { done: boolean[] }) {
+/** Named stages: ticked when done, red for the one to do now. Shared by players and the host. */
+export function Progress({ done, steps = playerSteps, label = "Your progress" }: {
+  done: boolean[]; steps?: { name: string; icon: LucideIcon }[]; label?: string;
+}) {
   const current = done.indexOf(false);
   return (
-    <ol className="flex" aria-label="Your progress">
-      {stepNames.map((name, i) => {
-        const Icon = done[i] ? Check : icons[i];
+    <ol className="flex" aria-label={label}>
+      {steps.map(({ name, icon }, i) => {
+        const Icon = done[i] ? Check : icon;
         const active = i === current;
         return (
           <li key={name} aria-current={active ? "step" : undefined} className="relative flex flex-1 flex-col items-center gap-1.5">

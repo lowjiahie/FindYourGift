@@ -56,6 +56,8 @@ create table if not exists public.participants (
 );
 -- What this player would like to receive. Only their Santa is shown it.
 alter table public.participants add column if not exists wish text;
+-- Set once the player has watched their draw animation, so it plays only once.
+alter table public.participants add column if not exists draw_seen_at timestamptz;
 
 -- One row per gift: santa → recipient. `id` is the opaque chat thread id.
 create table if not exists public.assignments (
@@ -86,6 +88,12 @@ create table if not exists public.messages (
 );
 create index if not exists messages_thread_idx on public.messages (thread_id, created_at);
 
+-- tag_code is the PUBLIC code printed on the QR card the Santa hides.
+-- private_code is printed on a sticker on the gift itself, which waits under the tree.
+-- A hunter only learns their private code by finding and scanning their own card.
+alter table public.assignments add column if not exists private_code text;
+create unique index if not exists assignments_private_code_idx on public.assignments (private_code);
+
 -- ---------------------------------------------------------------- helpers
 
 create or replace function public.is_admin() returns boolean
@@ -114,17 +122,18 @@ language sql stable security definer set search_path = public as $$
   );
 $$;
 
--- Unlocked hint level (1..3) for a gift right now.
+-- Unlocked hint level for a gift right now: 1 note, 2 hint 2, 3 hint 3, 4 hiding-spot photo.
+-- Time unlocks up to 3; the photo only opens when the Santa or the host gives a bonus level.
 create or replace function public.hint_level(a public.assignments) returns int
 language plpgsql stable security definer set search_path = public as $$
 declare e event; mins numeric; lvl int := 1;
 begin
   select * into e from event where id = 1;
-  if e.hunt_started_at is null then return 1 + a.bonus_level; end if;
+  if e.hunt_started_at is null then return least(4, 1 + a.bonus_level); end if;
   mins := extract(epoch from (now() - e.hunt_started_at)) / 60;
   if mins >= e.hint2_after_min then lvl := 2; end if;
   if mins >= e.hint3_after_min then lvl := 3; end if;
-  return least(3, lvl + a.bonus_level);
+  return least(4, lvl + a.bonus_level);
 end $$;
 
 create or replace function public.new_tag_code() returns text
@@ -138,6 +147,23 @@ begin
     c := words[1 + floor(random() * array_length(words, 1))::int] || '-' ||
          lpad((floor(random() * 900) + 100)::int::text, 3, '0');
     exit when not exists (select 1 from assignments where tag_code = c);
+  end loop;
+  return c;
+end $$;
+
+-- 5 characters without look-alikes (no 0/O, 1/I/L).
+create or replace function public.new_private_code() returns text
+language plpgsql volatile set search_path = public as $$
+declare
+  alphabet text := 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  c text;
+begin
+  loop
+    c := '';
+    for i in 1..5 loop
+      c := c || substr(alphabet, 1 + floor(random() * length(alphabet))::int, 1);
+    end loop;
+    exit when not exists (select 1 from assignments where private_code = c);
   end loop;
   return c;
 end $$;
@@ -193,29 +219,35 @@ begin
       'name', e.name, 'area', e.area, 'budget', e.budget, 'phase', e.phase,
       'hunt_started_at', e.hunt_started_at,
       'hint2_after_min', e.hint2_after_min, 'hint3_after_min', e.hint3_after_min),
-    'me', jsonb_build_object('name', me.name, 'number', me.number, 'wish', me.wish),
+    'me', jsonb_build_object('name', me.name, 'number', me.number, 'wish', me.wish,
+                             'draw_seen', me.draw_seen_at is not null),
     'santa', case when out_g.id is null then null else jsonb_build_object(
       'thread_id', out_g.id,
       'recipient_number', r_num,
       'recipient_wish', r_wish,
       'tag_code', out_g.tag_code,
+      'private_code', out_g.private_code,
       'note', out_g.note, 'hint2', out_g.hint2, 'hint3', out_g.hint3,
       'has_spot_photo', out_g.spot_photo_path is not null,
       'hidden_at', out_g.hidden_at,
       'hunter_level', hint_level(out_g),
       'found_at', out_g.found_at,
       'checked_in_at', out_g.checked_in_at,
-      'thanks', out_g.thanks) end,
+      'thanks', out_g.thanks,
+      'last_in', (select max(id) from messages where thread_id = out_g.id and role <> 'santa')) end,
     'hunter', case when in_g.id is null then null else jsonb_build_object(
       'thread_id', in_g.id,
       'level', lvl,
       'note',  case when hunting then in_g.note end,
       'hint2', case when hunting and lvl >= 2 then coalesce(in_g.hint2, '') end,
       'hint3', case when hunting and lvl >= 3 then coalesce(in_g.hint3, '') end,
+      'has_photo_hint', hunting and lvl >= 4 and in_g.spot_photo_path is not null,
       'santa_ready', in_g.hidden_at is not null,
       'found_at', in_g.found_at,
+      'private_code', case when in_g.found_at is not null then in_g.private_code end,
       'checked_in_at', in_g.checked_in_at,
-      'thanks', in_g.thanks) end
+      'thanks', in_g.thanks,
+      'last_in', (select max(id) from messages where thread_id = in_g.id and role <> 'hunter')) end
   );
 end $$;
 
@@ -231,26 +263,71 @@ begin
   if not found then raise exception 'You are not on the guest list'; end if;
 end $$;
 
-create or replace function public.save_hide(p_note text, p_hint2 text, p_hint3 text, p_spot_path text)
+drop function if exists public.save_hide(text, text, text, text);
+
+-- The Santa's clues for their hunter. A draft may be incomplete; submitting means
+-- "my QR card is hidden" and needs the note, both hints and a photo of the spot.
+create or replace function public.save_clues(p_note text, p_hint2 text, p_hint3 text, p_spot_path text, p_submit boolean)
 returns void language plpgsql security definer set search_path = public as $$
-declare ph text;
+declare ph text; a assignments; sub boolean;
+  n text := nullif(left(trim(coalesce(p_note, '')), 400), '');
+  h2 text := nullif(left(trim(coalesce(p_hint2, '')), 300), '');
+  h3 text := nullif(left(trim(coalesce(p_hint3, '')), 300), '');
 begin
   select phase into ph from event where id = 1;
   if ph not in ('hiding', 'hunting') then raise exception 'Hiding is closed'; end if;
-  if coalesce(trim(p_note), '') = '' then raise exception 'The sticky note cannot be empty'; end if;
+  select * into a from assignments where santa_id = current_pid();
+  if a.id is null then raise exception 'You have no card to hide yet'; end if;
   if p_spot_path is not null and not exists (
     select 1 from storage.objects where bucket_id = 'spots' and name = p_spot_path
       and (storage.foldername(name))[1] = auth.uid()::text
   ) then raise exception 'Upload your own hiding-spot photo first'; end if;
-  update assignments set
-    note = left(trim(p_note), 400),
-    hint2 = nullif(left(trim(coalesce(p_hint2, '')), 300), ''),
-    hint3 = nullif(left(trim(coalesce(p_hint3, '')), 300), ''),
+  -- Once submitted, clues stay complete.
+  sub := coalesce(p_submit, false) or a.hidden_at is not null;
+  if sub then
+    if n is null then raise exception 'Write the sticky note'; end if;
+    if h2 is null or h3 is null then raise exception 'Write both backup hints'; end if;
+    if coalesce(p_spot_path, a.spot_photo_path) is null then raise exception 'Add a photo of where you hid the card'; end if;
+  end if;
+  update assignments set note = n, hint2 = h2, hint3 = h3,
     spot_photo_path = coalesce(p_spot_path, spot_photo_path),
-    hidden_at = coalesce(hidden_at, now())
-  where santa_id = current_pid();
-  if not found then raise exception 'You have no gift to hide yet'; end if;
+    hidden_at = case when sub then coalesce(hidden_at, now()) end
+  where id = a.id;
 end $$;
+
+-- The Santa may open the next clue early, all the way to the photo.
+create or replace function public.santa_unlock_next() returns int
+language plpgsql security definer set search_path = public as $$
+declare a assignments; lvl int;
+begin
+  if (select phase from event where id = 1) <> 'hunting' then raise exception 'The hunt is not running'; end if;
+  select * into a from assignments where santa_id = current_pid();
+  if a.id is null or a.hidden_at is null then raise exception 'Submit your clues first'; end if;
+  if a.found_at is not null then raise exception 'Your hunter already found the card'; end if;
+  lvl := hint_level(a);
+  if lvl >= 4 then raise exception 'Everything is already unlocked'; end if;
+  update assignments set bonus_level = bonus_level + 1 where id = a.id;
+  insert into messages (thread_id, role, body)
+  values (a.id, 'system', case when lvl + 1 = 4 then 'Your Santa revealed the photo of the hiding spot.'
+                               else 'Your Santa unlocked hint ' || (lvl + 1) || '.' end);
+  return lvl + 1;
+end $$;
+
+-- Hunter side: a reference to the hiding-spot photo once it has been unlocked.
+create or replace function public.my_hint_photo() returns uuid
+language plpgsql security definer set search_path = public as $$
+declare a assignments;
+begin
+  if (select phase from event where id = 1) not in ('hunting', 'ended') then raise exception 'Not unlocked'; end if;
+  select * into a from assignments where recipient_id = current_pid();
+  if a.id is null or a.spot_photo_path is null or hint_level(a) < 4 then raise exception 'Not unlocked'; end if;
+  return a.id;
+end $$;
+
+create or replace function public.mark_draw_seen() returns void
+language sql security definer set search_path = public as $$
+  update participants set draw_seen_at = coalesce(draw_seen_at, now()) where user_id = auth.uid();
+$$;
 
 -- p_as: 'santa' (writing to the hunter you hid a gift for) or 'hunter' (to your own Santa)
 create or replace function public.send_message(p_as text, p_body text) returns void
@@ -385,8 +462,12 @@ begin
       'id', p.id, 'name', p.name, 'email', p.email, 'number', p.number,
       'joined', p.user_id is not null,
       'is_me', lower(p.email) = me_player,
-      -- their own hiding job (as Santa)
-      'hid_gift', exists (select 1 from assignments a where a.santa_id = p.id and a.hidden_at is not null),
+      -- their own hiding job (as Santa): none / draft / submitted (= card hidden)
+      'hid_gift', out_g.hidden_at is not null,
+      'clues', case when out_g.id is null then null
+                    when out_g.hidden_at is not null then 'submitted'
+                    when coalesce(out_g.note, out_g.hint2, out_g.hint3, out_g.spot_photo_path) is not null then 'draft'
+                    else 'none' end,
       -- the gift they are hunting for
       'has_gift', inc.id is not null,
       'gift_ready', inc.hidden_at is not null,
@@ -395,7 +476,9 @@ begin
       'checked_in_at', inc.checked_in_at,
       'checkin_photo', inc.checkin_photo_path
     ) order by p.number nulls last, p.created_at)
-    from participants p left join assignments inc on inc.recipient_id = p.id), '[]'::jsonb);
+    from participants p
+    left join assignments inc on inc.recipient_id = p.id
+    left join assignments out_g on out_g.santa_id = p.id), '[]'::jsonb);
 end $$;
 
 create or replace function public.host_draw(p_only_joined boolean default false) returns int
@@ -412,14 +495,14 @@ begin
   if n < 3 then raise exception 'You need at least 3 players'; end if;
 
   delete from assignments where id is not null;  -- Supabase requires a WHERE clause
-  update participants set number = null where id is not null;
+  update participants set number = null, draw_seen_at = null where id is not null;
   update participants p set number = s.num
     from (select id, row_number() over (order by random()) as num from participants) s
    where p.id = s.id;
   -- One big loop: ids[1] → ids[2] → … → ids[n] → ids[1]. No self-gifts, no swaps.
   for i in 1..n loop
-    insert into assignments (santa_id, recipient_id, tag_code)
-    values (ids[i], ids[(i % n) + 1], new_tag_code());
+    insert into assignments (santa_id, recipient_id, tag_code, private_code)
+    values (ids[i], ids[(i % n) + 1], new_tag_code(), new_private_code());
   end loop;
   update event set phase = 'hiding', hunt_started_at = null, updated_at = now() where id = 1;
   return n;
@@ -443,17 +526,17 @@ begin
   perform require_admin();
   delete from messages where id is not null;  -- Supabase requires a WHERE clause
   delete from assignments where id is not null;  -- Supabase requires a WHERE clause
-  update participants set number = null, wish = null where id is not null;
+  update participants set number = null, wish = null, draw_seen_at = null where id is not null;
   update event set phase = 'setup', hunt_started_at = null, updated_at = now() where id = 1;
 end $$;
 
--- Every gift tag for bulk printing: recipient number and code, never the Santa.
+-- Every QR card and gift sticker for bulk printing: recipient number and codes, never the Santa.
 create or replace function public.host_tags() returns jsonb
 language plpgsql security definer set search_path = public as $$
 begin
   perform require_admin();
   return coalesce((
-    select jsonb_agg(jsonb_build_object('number', p.number, 'tag_code', a.tag_code) order by p.number)
+    select jsonb_agg(jsonb_build_object('number', p.number, 'tag_code', a.tag_code, 'private_code', a.private_code) order by p.number)
     from assignments a join participants p on p.id = a.recipient_id), '[]'::jsonb);
 end $$;
 
@@ -470,7 +553,8 @@ begin
     raise exception 'Spoiler shield: this is your own gift. Ask a co-host to help.';
   end if;
   select * into a from assignments where recipient_id = p.id;
-  return jsonb_build_object('number', p_number, 'name', p.name, 'tag_code', a.tag_code,
+  return jsonb_build_object('number', p_number, 'name', p.name, 'tag_code', a.tag_code, 'private_code', a.private_code,
+    'submitted', a.hidden_at is not null,
     'note', a.note, 'hint2', a.hint2, 'hint3', a.hint3, 'has_spot_photo', a.spot_photo_path is not null,
     'photo_ref', case when a.spot_photo_path is not null then a.id end,
     'level', hint_level(a), 'found_at', a.found_at);
@@ -488,10 +572,18 @@ end $$;
 
 create or replace function public.host_unlock_next(p_number int) returns void
 language plpgsql security definer set search_path = public as $$
+declare g assignments; lvl int;
 begin
   perform require_admin();
-  update assignments a set bonus_level = least(2, bonus_level + 1)
-    from participants p where p.id = a.recipient_id and p.number = p_number;
+  select a.* into g from assignments a join participants p on p.id = a.recipient_id where p.number = p_number;
+  if g.id is null then raise exception 'No gift for #%', p_number; end if;
+  lvl := hint_level(g);
+  if lvl >= 4 then raise exception 'Everything is already unlocked'; end if;
+  if lvl + 1 = 4 and g.spot_photo_path is null then raise exception 'Their Santa has not added a photo yet'; end if;
+  update assignments set bonus_level = bonus_level + 1 where id = g.id;
+  insert into messages (thread_id, role, body)
+  values (g.id, 'system', case when lvl + 1 = 4 then 'The host revealed the photo of the hiding spot.'
+                               else 'The host unlocked hint ' || (lvl + 1) || '.' end);
 end $$;
 
 create or replace function public.host_mark(p_number int, p_what text) returns void
@@ -527,7 +619,7 @@ begin
     select number into b_num from participants where id = a_out.recipient_id;
     insert into messages (thread_id, role, body)
     values (a_in.id, 'system', 'Change of plan: your hunter is now #' || lpad(b_num::text, 2, '0')
-            || '. Please rewrite the number on your gift tag. Your tag code stays the same.');
+            || '. Please reprint your QR card from the Hide tab. Your codes stay the same.');
   end if;
   delete from participants where id = p_id;
 end $$;
@@ -551,11 +643,11 @@ begin
     found_at = null, checked_in_at = null, checkin_photo_path = null,
     thanks = null, bonus_level = 0
   where id = a.id;
-  insert into assignments (santa_id, recipient_id, tag_code)
-  values (p_id, a.recipient_id, new_tag_code());                         -- X → B
+  insert into assignments (santa_id, recipient_id, tag_code, private_code)
+  values (p_id, a.recipient_id, new_tag_code(), new_private_code());                         -- X → B
   insert into messages (thread_id, role, body)
   values (a.id, 'system', 'Change of plan: your hunter is now #' || lpad(new_num::text, 2, '0')
-          || '. Please rewrite the number on your gift tag. Your tag code stays the same.');
+          || '. Please reprint your QR card from the Hide tab. Your codes stay the same.');
   return new_num;
 end $$;
 
@@ -566,6 +658,9 @@ begin
   perform require_admin();
   return jsonb_build_object('code', checkin_code_for(win), 'seconds_left', 30 - floor(ep - win * 30)::int);
 end $$;
+
+-- Games drawn before private codes existed get one now.
+update public.assignments set private_code = public.new_private_code() where private_code is null;
 
 -- ---------------------------------------------------------------- RLS
 
@@ -596,7 +691,8 @@ revoke all on public.assignments, public.admins, public.event_secret from anon, 
 
 revoke execute on all functions in schema public from public, anon;
 grant execute on function
-  public.my_state(), public.join_game(), public.save_wish(text), public.save_hide(text, text, text, text),
+  public.my_state(), public.join_game(), public.save_wish(text), public.save_clues(text, text, text, text, boolean),
+  public.santa_unlock_next(), public.my_hint_photo(), public.mark_draw_seen(),
   public.send_message(text, text), public.nudge_santa(), public.confirm_found(text),
   public.check_in(text, text), public.send_thanks(text), public.wall_data(),
   public.is_admin(), public.can_read_thread(uuid),
@@ -611,7 +707,7 @@ grant execute on function public.event_title() to anon, authenticated;
 -- Supabase grants every new function to `authenticated` by default.
 -- These helpers must only run inside the functions above.
 revoke execute on function
-  public.checkin_code_for(bigint), public.new_tag_code(), public.current_pid(),
+  public.checkin_code_for(bigint), public.new_tag_code(), public.new_private_code(), public.current_pid(),
   public.require_admin(), public.hint_level(public.assignments)
 from authenticated, anon, public;
 

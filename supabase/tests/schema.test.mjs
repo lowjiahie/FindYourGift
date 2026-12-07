@@ -93,7 +93,13 @@ await expectErr("player cannot touch assignments table", as("p2@x.com", "select 
 
 // bulk tag printing
 const tags = (await as("host@x.com", "select host_tags() t"))[0].t;
-check("host gets one tag per player, numbers and codes only", tags.length === 5 && tags.every((t) => Object.keys(t).sort().join() === "number,tag_code"));
+check("host gets one card per player, numbers and codes only", tags.length === 5 && tags.every((t) => Object.keys(t).sort().join() === "number,private_code,tag_code"));
+check("private codes are 5 unambiguous characters", tags.every((t) => /^[A-HJKMNP-Z2-9]{5}$/.test(t.private_code)));
+check("hunter does not see their private code before finding", s2.hunter.private_code === null);
+check("santa sees the private code to stick on the gift", /^[A-Z2-9]{5}$/.test(s2.santa.private_code));
+check("draw animation not seen yet", s2.me.draw_seen === false);
+await as("p2@x.com", "select mark_draw_seen()");
+check("draw animation remembered", (await as("p2@x.com", "select my_state() s"))[0].s.me.draw_seen === true);
 await expectErr("player cannot list all tags", as("p2@x.com", "select host_tags()"));
 
 // wishlist: only my Santa is shown what I wrote
@@ -117,17 +123,27 @@ cur = asg2[0].santa_id; steps = 0;
 do { cur = nx2[cur]; steps++; } while (cur !== asg2[0].santa_id && steps < 10);
 check("loop of 6 after late insert", steps === 6);
 
+// clues: a draft can be partial, submitting needs everything
+await as("p2@x.com", "select save_clues('half a note', null, null, null, false)");
+const ov0 = (await as("host@x.com", "select host_overview() o"))[0].o;
+check("host sees p2 has a draft", ov0.find((r) => r.email === "p2@x.com").clues === "draft" && ov0.find((r) => r.email === "p3@x.com").clues === "none");
+check("draft does not count as hidden", (await as("p2@x.com", "select my_state() s"))[0].s.santa.hidden_at === null);
+await expectErr("submit without hints", as("p2@x.com", "select save_clues('note', null, null, null, true)"));
+await expectErr("submit without photo", as("p2@x.com", "select save_clues('note', 'h2', 'h3', null, true)"));
 // everyone hides
 for (const p of ["p1", "p2", "p3", "p4", "p5", "late"]) {
   const email = `${p}@x.com`;
   const path = `${users[email]}/spot.jpg`;
   await as(email, "insert into storage.objects(bucket_id,name) values ('spots',$1)", [path]);
-  await as(email, "select save_hide($1,$2,$3,$4)", [`note from ${p}`, `h2 ${p}`, `h3 ${p}`, path]);
+  await as(email, "select save_clues($1,$2,$3,$4,true)", [`note from ${p}`, `h2 ${p}`, `h3 ${p}`, path]);
 }
+check("host sees everyone submitted", (await as("host@x.com", "select host_overview() o"))[0].o.every((r) => r.clues === "submitted"));
+await expectErr("submitted clues stay complete", as("p2@x.com", "select save_clues('note', '', 'h3', null, false)"));
 check("host cannot list or download other players' spot photos", (await as("host@x.com", "select * from storage.objects where bucket_id='spots'")).length === 0);
 check("player can read own spot photo only", (await as("p2@x.com", "select * from storage.objects where bucket_id='spots'")).length === 1);
-await expectErr("cannot attach another Santa's spot photo", as("p2@x.com", "select save_hide('note','h2','h3',$1)", [`${users['p3@x.com']}/spot.jpg`]));
-await expectErr("cannot attach nonexistent spot photo", as("p2@x.com", "select save_hide('note','h2','h3',$1)", [`${users['p2@x.com']}/missing.jpg`]));
+await expectErr("cannot attach another Santa's spot photo", as("p2@x.com", "select save_clues('note','h2','h3',$1,true)", [`${users['p3@x.com']}/spot.jpg`]));
+await expectErr("cannot attach nonexistent spot photo", as("p2@x.com", "select save_clues('note','h2','h3',$1,true)", [`${users['p2@x.com']}/missing.jpg`]));
+await expectErr("santa cannot unlock before the hunt", as("p2@x.com", "select santa_unlock_next()"));
 await expectErr("chat closed before hunt", as("p2@x.com", "select send_message('hunter','hi')"));
 await expectErr("nudge closed before hunt", as("p2@x.com", "select nudge_santa()"));
 await expectErr("player cannot start hunt", as("p2@x.com", "select host_set_phase('hunting')"));
@@ -158,6 +174,17 @@ check("rescue returns note for p2's gift", r2.note.startsWith("note from"));
 check("rescue photo reference contains no uploader identity", r2.has_spot_photo && !!r2.photo_ref && !('spot_photo_path' in r2) && !Object.values(users).some((id) => JSON.stringify(r2).includes(id)));
 await as("host@x.com", "select host_unlock_next($1)", [s2h.me.number]);
 check("unlock next works", (await as("p2@x.com", "select my_state() s"))[0].s.hunter.level === 2);
+await expectErr("photo hint locked at level 2", as("p2@x.com", "select my_hint_photo()"));
+// p2's Santa opens hint 3 and then the photo
+const p2santa = (await db.query("select s.email from assignments a join participants s on s.id=a.santa_id join participants r on r.id=a.recipient_id where r.email='p2@x.com'")).rows[0].email;
+check("santa unlocks hint 3", (await as(p2santa, "select santa_unlock_next() l"))[0].l === 3);
+check("santa reveals the photo", (await as(p2santa, "select santa_unlock_next() l"))[0].l === 4);
+await expectErr("nothing left to unlock", as(p2santa, "select santa_unlock_next()"));
+const s2photo = (await as("p2@x.com", "select my_state() s"))[0].s;
+check("hunter sees photo hint flag", s2photo.hunter.level === 4 && s2photo.hunter.has_photo_hint === true);
+check("hunter gets photo reference for own gift", (await as("p2@x.com", "select my_hint_photo() r"))[0].r === s2photo.hunter.thread_id);
+await expectErr("other hunters' photos stay locked", as("p3@x.com", "select my_hint_photo()"));
+await expectErr("host cannot go past the photo", as("host@x.com", "select host_unlock_next($1)", [s2h.me.number]));
 await as("host@x.com", "select host_send_hint($1,'try the kitchen')", [s2h.me.number]);
 
 // found
@@ -167,6 +194,8 @@ const otherCode = codes.find((c) => c.email === "p3@x.com").tag_code;
 check("wrong tag → not_yours", (await as("p2@x.com", "select confirm_found($1) r", [otherCode]))[0].r === "not_yours");
 check("junk tag → unknown", (await as("p2@x.com", "select confirm_found('NOPE-000') r"))[0].r === "unknown");
 check("own tag lowercase → ok", (await as("p2@x.com", "select confirm_found($1) r", [p2code.toLowerCase()]))[0].r === "ok");
+const p2priv = (await db.query("select a.private_code from assignments a join participants p on p.id=a.recipient_id where p.email='p2@x.com'")).rows[0].private_code;
+check("finding the card reveals the private code", (await as("p2@x.com", "select my_state() s"))[0].s.hunter.private_code === p2priv);
 
 // check-in
 await expectErr("bad tree code", as("p2@x.com", "select check_in('ZZZZZZZZ', null)"));

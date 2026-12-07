@@ -9,6 +9,15 @@ import type { EventInfo, HostRow } from "@/lib/types";
 import { Button, Icon, Notice, Spinner } from "@/components/ui";
 import { PlayerList, type Run } from "@/components/host/PlayerList";
 import { RescuePanel } from "@/components/host/RescuePanel";
+import { Progress } from "@/components/play/Progress";
+import { Flag, Gift, Search, Users } from "lucide-react";
+
+const hostSteps = [
+  { name: "Join", icon: Users },
+  { name: "Hide", icon: Gift },
+  { name: "Hunt", icon: Search },
+  { name: "Wrap up", icon: Flag },
+];
 
 type Ev = EventInfo & { id: number };
 
@@ -99,7 +108,7 @@ export default function HostPage() {
         {[
           ["Guests", stats.total],
           ["Joined", stats.joined],
-          ["Hidden", stats.hidden],
+          ["Submitted", stats.hidden],
           ["Found", stats.found],
           ["At tree", stats.checked],
         ].map(([l, v]) => (
@@ -156,18 +165,15 @@ function GameControls({ phase, rows, run }: { phase: string; rows: HostRow[]; ru
   const [onlyJoined, setOnlyJoined] = useState(false);
   const sb = supabase();
   const notJoined = rows.filter((r) => !r.joined).length;
-  const steps = ["setup", "hiding", "hunting", "ended"];
-  const at = steps.indexOf(phase);
+  const at = ["setup", "hiding", "hunting", "ended"].indexOf(phase);
+  const done = [at >= 1, at >= 2, at >= 3, at >= 3];
+  const now = ["Guests are joining. Run the draw when everyone is on the list.",
+    "Santas are buying gifts and hiding QR cards. Start the hunt when everyone has submitted.",
+    "The hunt is on.", "Finished. Merry Christmas!"][at];
   return (
     <section className="flex flex-col gap-3" aria-label="Game controls">
-      <div>
-        <div className="flex gap-1" aria-hidden="true">
-          {steps.map((p, i) => <span key={p} className={`h-1 flex-1 rounded-full ${i <= at ? "bg-gold" : "bg-cream/15"}`} />)}
-        </div>
-        <p className="mt-2 text-sm text-cream/70">
-          Step {at + 1} of 4 · <span className="font-semibold text-cream">{["Guests join", "Hide gifts", "Hunt", "Finished"][at]}</span>
-        </p>
-      </div>
+      <Progress done={done} steps={hostSteps} label="Event progress" />
+      <p className="text-center text-sm text-cream/75">{now}</p>
 
       {phase === "setup" && (
         <>
@@ -183,11 +189,11 @@ function GameControls({ phase, rows, run }: { phase: string; rows: HostRow[]; ru
       )}
       {(phase === "hiding" || phase === "hunting") && (
         <Link href="/host/tags" className="flex min-h-12 items-center justify-center gap-2 rounded-lg border border-cream/30 font-semibold hover:bg-cream/10">
-          <Icon name="print" size={18} /> Print all tags
+          <Icon name="print" size={18} /> Print all QR cards and gift stickers
         </Link>
       )}
       {phase === "hiding" && (
-        <Button onClick={() => run("The hunt is on!", () => sb.rpc("host_set_phase", { p_phase: "hunting" }), "Start the hunt? Every sticky note unlocks right now.")}>
+        <Button onClick={() => run("The hunt is on!", () => sb.rpc("host_set_phase", { p_phase: "hunting" }), `Start the hunt? Every sticky note unlocks right now.${rows.some((r) => r.clues && r.clues !== "submitted") ? ` ${rows.filter((r) => r.clues && r.clues !== "submitted").length} Santa(s) have not submitted their clues yet.` : ""}`)}>
           Start the hunt
         </Button>
       )}

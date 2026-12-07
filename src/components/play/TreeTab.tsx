@@ -5,6 +5,8 @@ import { num } from "@/lib/format";
 import { compressImage } from "@/lib/image";
 import { checkinPhotoUrl, errorText, supabase } from "@/lib/supabase";
 import { Celebrate } from "@/components/Festive";
+import { Scanner, codeFromScan } from "@/components/Scanner";
+import { PrivateCode } from "./GiftTab";
 import type { MyState, Tab, WallData } from "@/lib/types";
 import { Button, Eyebrow, Field, Icon, Notice } from "@/components/ui";
 
@@ -24,7 +26,7 @@ export function TreeTab({ state, wall, refresh, initialCode, go }: {
       <PhotoGrid wall={wall} />
     </>
   );
-  if (hunter?.found_at) return <CheckIn initialCode={initialCode} refresh={refresh} myNumber={me?.number ?? null} />;
+  if (hunter?.found_at) return <CheckIn initialCode={initialCode} refresh={refresh} myNumber={me?.number ?? null} privateCode={hunter.private_code} />;
 
   const total = wall?.total ?? 0;
   const claimed = wall?.checked_in ?? 0;
@@ -32,9 +34,10 @@ export function TreeTab({ state, wall, refresh, initialCode, go }: {
     <>
       <div>
         <Eyebrow>The tree</Eyebrow>
-        <h1 className="font-serif text-3xl font-bold">Claim here once you find it</h1>
+        <h1 className="font-serif text-3xl font-bold">Claim your gift here</h1>
       </div>
-      {initialCode && <Notice>Find and confirm your gift first, then scan the tree code again.</Notice>}
+      <p className="text-cream/80">Gifts wait under the tree. Find your QR card first: it gives you the private code that marks your gift.</p>
+      {initialCode && <Notice>Find and scan your QR card first, then scan the tree code again.</Notice>}
       <div className="flex flex-col gap-2">
         <div className="flex justify-between text-sm"><span>Gifts claimed</span><strong className="text-gold">{claimed} / {total}</strong></div>
         <div className="h-3 overflow-hidden rounded-full bg-cream/10">
@@ -46,8 +49,9 @@ export function TreeTab({ state, wall, refresh, initialCode, go }: {
   );
 }
 
-function CheckIn({ initialCode, refresh, myNumber }: { initialCode?: string; refresh: () => Promise<void>; myNumber: number | null }) {
+function CheckIn({ initialCode, refresh, myNumber, privateCode }: { initialCode?: string; refresh: () => Promise<void>; myNumber: number | null; privateCode: string | null }) {
   const [code, setCode] = useState(initialCode ?? "");
+  const [camera, setCamera] = useState(false);
   const [photo, setPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [uploaded, setUploaded] = useState<string | null>(null);
@@ -93,14 +97,27 @@ function CheckIn({ initialCode, refresh, myNumber }: { initialCode?: string; ref
 
       <Step n={1} done={/^[0-9A-F]{8}$/.test(code.trim())} title="Scan the tree code">
         <p className="text-sm">{initialCode
-          ? "Tree code captured. If it expires while you take your photo, enter the latest code from the big screen below."
-          : "Point your phone camera at the QR on the big screen, or type the code shown under it."}</p>
+          ? "Tree code captured. If it expires while you take your photo, scan the big screen again."
+          : "Scan the QR on the big screen by the tree, or type the code shown under it."}</p>
+        {camera ? (
+          <Scanner hint="Point at the big screen" onResult={(text) => { setCode(codeFromScan(text, "c")); setCamera(false); }} />
+        ) : (
+          <button type="button" onClick={() => setCamera(true)}
+            className="flex min-h-12 items-center justify-center gap-2 rounded-lg border border-cream/30 px-4 font-semibold hover:bg-cream/10">
+            <Icon name="qr" size={20} /> Scan the big screen
+          </button>
+        )}
         <label htmlFor="treecode" className="sr-only">Tree code</label>
         <Field id="treecode" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="8-character code"
           maxLength={8} className="text-center tracking-[0.25em]" autoCapitalize="characters" />
       </Step>
 
-      <Step n={2} done={!!photo} title="Snap your check-in photo">
+      <Step n={2} done={false} title="Pick up your gift">
+        <p className="text-sm">Find the gift under the tree with this sticker.</p>
+        <PrivateCode code={privateCode} />
+      </Step>
+
+      <Step n={3} done={!!photo} title="Snap your check-in photo">
         <p className="text-sm">You, the gift, the tree. It goes on the photo wall.</p>
         <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-lg border border-cream/30 px-4 font-semibold hover:bg-cream/10">
           <Icon name="camera" size={20} /> {photo ? "Retake photo" : "Open camera"}

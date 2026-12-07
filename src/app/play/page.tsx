@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { rememberPendingQuery, takePendingQuery, useSession } from "@/lib/useAuth";
 import { useGame, useNow } from "@/lib/useGame";
 import { num } from "@/lib/format";
+import { supabase } from "@/lib/supabase";
 import { Icon, Notice, Snow, Spinner } from "@/components/ui";
 import { HomeTab } from "@/components/play/HomeTab";
 import { GiftTab } from "@/components/play/GiftTab";
@@ -58,21 +59,47 @@ export default function PlayPage() {
     if (eventName) document.title = eventName;
   }, [eventName]);
 
-  // Show the draw animation once per assignment.
+  // Show the draw animation once per draw, on any phone: remembered in the database,
+  // with a per-account copy on this phone so it never flashes while that loads.
   const drawKey = state?.santa ? `${session?.user.id}-${state.santa.thread_id}-${state.santa.recipient_number}` : null;
+  const drawSeen = state?.me?.draw_seen;
   useEffect(() => {
+    if (!drawKey || drawSeen !== false || !userId) return;
+    if (localStorage.getItem(`fyg-draw-seen-${userId}`) === drawKey) {
+      void supabase().rpc("mark_draw_seen");
+      return;
+    }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- depends on localStorage
-    if (drawKey && localStorage.getItem("fyg-draw-seen") !== drawKey) setShowReveal(true);
-  }, [drawKey]);
+    setShowReveal(true);
+    localStorage.setItem(`fyg-draw-seen-${userId}`, drawKey);
+    void supabase().rpc("mark_draw_seen");
+  }, [drawKey, drawSeen, userId]);
+
+  // Newest chat message each thread has shown on this phone, for unread dots.
+  const [seen, setSeen] = useState<Record<string, number>>({});
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from localStorage
+    try { setSeen(JSON.parse(localStorage.getItem("fyg-chat-seen") ?? "{}")); } catch { /* ignore */ }
+  }, []);
+  const onSeen = useCallback((thread: string, id: number) => {
+    setSeen((old) => {
+      if ((old[thread] ?? 0) >= id) return old;
+      const next = { ...old, [thread]: id };
+      localStorage.setItem("fyg-chat-seen", JSON.stringify(next));
+      return next;
+    });
+  }, []);
 
   if (!session || !state) return error ? <div className="p-6"><Notice tone="error">{error}</Notice></div> : <Spinner />;
   if (!state.invited) return <Spinner />;
 
   const phase = state.event.phase;
+  const unread = (job?: { thread_id: string; last_in: number | null } | null) =>
+    !!job?.last_in && job.last_in > (seen[job.thread_id] ?? 0);
   const dots: Record<Tab, boolean> = {
     home: false,
-    gift: phase === "hunting" && !!state.hunter && !state.hunter.found_at,
-    hide: !!state.santa && !state.santa.hidden_at && (phase === "hiding" || phase === "hunting"),
+    gift: (phase === "hunting" && !!state.hunter && !state.hunter.found_at) || unread(state.hunter),
+    hide: (!!state.santa && !state.santa.hidden_at && (phase === "hiding" || phase === "hunting")) || unread(state.santa),
     tree: !!state.hunter?.found_at && !state.hunter.checked_in_at,
   };
   const done = stepsDone(state);
@@ -99,8 +126,8 @@ export default function PlayPage() {
       <main className="relative flex flex-1 flex-col gap-5 px-5 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-5">
         {error && <Notice tone="error">Connection trouble: {error}</Notice>}
         {tab === "home" && <HomeTab state={state} wall={wall} now={now} go={go} refresh={refresh} />}
-        {tab === "gift" && <GiftTab key={state.hunter?.thread_id} state={state} now={now} go={go} refresh={refresh} initialCode={deep.t} />}
-        {tab === "hide" && <HideTab key={drawKey} state={state} now={now} refresh={refresh} />}
+        {tab === "gift" && <GiftTab key={state.hunter?.thread_id} state={state} now={now} go={go} refresh={refresh} initialCode={deep.t} onSeen={onSeen} />}
+        {tab === "hide" && <HideTab key={drawKey} state={state} now={now} refresh={refresh} onSeen={onSeen} />}
         {tab === "tree" && <TreeTab key={state.hunter?.thread_id} state={state} wall={wall} refresh={refresh} initialCode={deep.c} go={go} />}
       </main>
 
@@ -131,7 +158,7 @@ export default function PlayPage() {
 
       {showReveal && state.santa && state.me?.number != null && (
         <DrawReveal me={state.me.number} santaFor={state.santa.recipient_number}
-          onDone={() => { localStorage.setItem("fyg-draw-seen", drawKey!); setShowReveal(false); go("home"); }} />
+          onDone={() => { setShowReveal(false); go("home"); }} />
       )}
     </div>
   );

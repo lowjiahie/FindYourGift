@@ -4,7 +4,19 @@
     {
       "name": "findyourgift-dev",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["--use-system-ca", "node_modules/next/dist/bin/next", "dev"],
+      "runtimeArgs": [
+        "--use-system-ca",
+        "node_modules/next/dist/bin/next",
+        "dev"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "findyourgift-test-db",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "tests/load/dev-test-db.mjs"
+      ],
       "port": 3000
     }
   ]

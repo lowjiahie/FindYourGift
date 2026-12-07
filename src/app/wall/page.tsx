@@ -81,8 +81,8 @@ export default function WallPage() {
           <div className="mt-auto flex items-center gap-5 rounded-3xl bg-cream p-5 text-ink">
             <QR value={qrUrl} size={150} label="Check-in QR code" />
             <div className="flex flex-col gap-1.5">
-              <p className="text-lg font-bold">Found your gift?</p>
-              <p className="text-sm text-ink-soft">Scan with your phone camera to check in.</p>
+              <p className="text-lg font-bold">Found your QR card?</p>
+              <p className="text-sm text-ink-soft">Grab the gift with your private code, then scan this in the Tree tab to check in.</p>
               <p className="font-mono text-xl font-bold tracking-[0.2em]">{code.code}</p>
               <p className="text-xs text-ink-soft">New code in {code.seconds_left}s</p>
             </div>

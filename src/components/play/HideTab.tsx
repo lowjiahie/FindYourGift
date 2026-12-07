@@ -10,22 +10,25 @@ import { Chat } from "@/components/Chat";
 import { Button, Eyebrow, Field, Icon, Notice } from "@/components/ui";
 import { Locked } from "./GiftTab";
 
-/** My job as Santa. The hunter is only ever a number. */
-export function HideTab({ state, now, refresh }: { state: MyState; now: number; refresh: () => Promise<void> }) {
+/** My job as Santa: hide the QR card, put the gift under the tree, guide the hunter. */
+export function HideTab({ state, now, refresh, onSeen }: {
+  state: MyState; now: number; refresh: () => Promise<void>; onSeen?: (thread: string, id: number) => void;
+}) {
   const { santa, event } = state;
   const phase = event.phase;
   const [editing, setEditing] = useState(false);
 
-  if (!santa) return <Locked title="No Santa job yet" body="After the draw you'll get a number to buy and hide a gift for." />;
+  if (!santa) return <Locked title="No Santa job yet" body="After the draw you'll get a number to buy a gift for." />;
   const R = num(santa.recipient_number);
   const canEdit = phase === "hiding" || phase === "hunting";
-  const showForm = canEdit && (!santa.hidden_at || editing);
+  const submitted = !!santa.hidden_at;
+  const showForm = canEdit && (!submitted || editing);
 
   return (
     <>
       <div>
         <Eyebrow>You send to {R} · your name stays hidden</Eyebrow>
-        <h1 className="font-serif text-3xl font-bold">{santa.hidden_at ? `Help ${R} find it` : `Hide your gift for ${R}`}</h1>
+        <h1 className="font-serif text-3xl font-bold">{submitted ? `Help ${R} find it` : `Your Santa job for ${R}`}</h1>
       </div>
 
       <section className="border-l-2 border-gold pl-3">
@@ -35,19 +38,27 @@ export function HideTab({ state, now, refresh }: { state: MyState; now: number; 
         </p>
       </section>
 
-      <section className="flex items-center gap-3 border-t border-cream/15 pt-4">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-cream text-pine"><Icon name="qr" size={28} /></div>
-        <div className="flex-1">
-          <p className="text-lg font-semibold tracking-wide">{R} · {santa.tag_code}</p>
-          <p className="text-[13px] leading-snug text-cream/70">Stick this on the gift you bought for {R}. {R} scans it to prove they found the right one.</p>
+      <section className="flex flex-col gap-3 border-t border-cream/15 pt-4">
+        <h2 className="text-base font-bold">Your two codes</h2>
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="rounded-xl bg-cream/10 p-3">
+            <p className="text-[12px] font-semibold text-gold">QR card · hide this</p>
+            <p className="font-mono text-lg font-bold tracking-wide">{santa.tag_code}</p>
+            <p className="text-[12px] leading-snug text-cream/70">Hide it for {R} to find.</p>
+          </div>
+          <div className="rounded-xl bg-cream/10 p-3">
+            <p className="text-[12px] font-semibold text-gold">Gift sticker · private</p>
+            <p className="font-mono text-lg font-bold tracking-[0.15em]">{santa.private_code}</p>
+            <p className="text-[12px] leading-snug text-cream/70">Stick it on the gift, put it under the tree.</p>
+          </div>
         </div>
+        <Link href="/play/tag" className="inline-flex min-h-11 items-center gap-2 self-start text-sm font-semibold text-gold underline">
+          <Icon name="print" size={18} /> Print the card and sticker
+        </Link>
       </section>
-      <Link href="/play/tag" className="-mt-2 inline-flex min-h-11 items-center gap-2 self-start text-sm font-semibold text-gold underline">
-        <Icon name="print" size={18} /> Print the tag for {R}&apos;s gift
-      </Link>
 
       {phase === "setup" ? null : showForm ? (
-        <HideForm state={state} onSaved={async () => { setEditing(false); await refresh(); }} onCancel={santa.hidden_at ? () => setEditing(false) : undefined} />
+        <HideForm state={state} refresh={refresh} onSaved={async () => { setEditing(false); await refresh(); }} onCancel={submitted ? () => setEditing(false) : undefined} />
       ) : (
         <>
           <div className="flex items-center gap-3 border-y border-cream/15 py-3">
@@ -55,8 +66,9 @@ export function HideTab({ state, now, refresh }: { state: MyState; now: number; 
               <p className="font-bold">Hunter {R}</p>
               <p className="text-[13px] text-cream/75">{hunterStatus(state, now)}</p>
             </div>
-            {phase === "hunting" && <span className="text-sm font-semibold text-gold">Hint {santa.hunter_level}/3</span>}
+            {phase === "hunting" && <span className="text-sm font-semibold text-gold">{santa.hunter_level >= 4 ? "Photo shown" : `Hint ${santa.hunter_level}/3`}</span>}
           </div>
+          {phase === "hunting" && !santa.found_at && <UnlockNext level={santa.hunter_level} refresh={refresh} />}
           <div className="sticky-note rotate-1 px-5 pb-5 pt-6">
             <p className="font-hand text-2xl leading-tight">{santa.note}</p>
           </div>
@@ -65,14 +77,33 @@ export function HideTab({ state, now, refresh }: { state: MyState; now: number; 
         </>
       )}
 
-      {santa.hidden_at && (phase === "hunting" || phase === "ended") && (
+      {(phase === "hunting" || phase === "ended") && (
         <>
           <h2 className="mt-2 text-base font-bold">Chat with Hunter {R}</h2>
           <p className="-mt-3 text-[13px] text-cream/75">Both sides stay anonymous: you are &quot;Secret Santa&quot;, they are &quot;Hunter {R}&quot;.</p>
           <Chat threadId={santa.thread_id} as="santa" otherLabel={`Hunter ${R}`} meLabel="You · as Secret Santa"
-            enabled={phase === "hunting"} disabledText="Chat is closed." />
+            enabled={phase === "hunting"} disabledText="Chat is closed." onSeen={onSeen} />
         </>
       )}
+    </>
+  );
+}
+
+function UnlockNext({ level, refresh }: { level: number; refresh: () => Promise<void> }) {
+  const [msg, setMsg] = useState<string | null>(null);
+  if (level >= 4) return <Notice tone="ok">Every hint and the photo are open to your hunter.</Notice>;
+  async function unlock() {
+    const { error } = await supabase().rpc("santa_unlock_next");
+    setMsg(error ? errorText(error) : null);
+    await refresh();
+  }
+  return (
+    <>
+      <Button variant="gold" onClick={unlock}>
+        <Icon name={level === 3 ? "camera" : "bulb"} size={18} />
+        {level === 3 ? "Show them the photo of the spot" : `Unlock hint ${level + 1} now`}
+      </Button>
+      {msg && <Notice tone="error">{msg}</Notice>}
     </>
   );
 }
@@ -80,53 +111,63 @@ export function HideTab({ state, now, refresh }: { state: MyState; now: number; 
 function hunterStatus(state: MyState, now: number) {
   const s = state.santa!;
   if (state.event.phase === "hiding") return "Waiting for the hunt to start";
-  if (s.checked_in_at) return "Found it and checked in at the tree!";
-  if (s.found_at) return "Found it! On the way to the tree";
+  if (s.checked_in_at) return "Found the card and claimed the gift!";
+  if (s.found_at) return "Found the card! On the way to the tree";
   const start = state.event.hunt_started_at ? new Date(state.event.hunt_started_at).getTime() : now;
   return `Searching for ${clock((now - start) / 1000)}`;
 }
 
-function HideForm({ state, onSaved, onCancel }: { state: MyState; onSaved: () => void; onCancel?: () => void }) {
+function HideForm({ state, refresh, onSaved, onCancel }: { state: MyState; refresh: () => Promise<void>; onSaved: () => void; onCancel?: () => void }) {
   const santa = state.santa!;
   const R = num(santa.recipient_number);
+  const submitted = !!santa.hidden_at;
   const [note, setNote] = useState(santa.note ?? "");
   const [hint2, setHint2] = useState(santa.hint2 ?? "");
   const [hint3, setHint3] = useState(santa.hint3 ?? "");
   const [photo, setPhoto] = useState<File | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"draft" | "submit" | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
   const h2 = state.event.hint2_after_min ?? 15;
   const h3 = state.event.hint3_after_min ?? 30;
+  const hasPhoto = !!photo || santa.has_spot_photo;
+  const missing = [!note.trim() && "the sticky note", !hint2.trim() && "hint 2", !hint3.trim() && "hint 3", !hasPhoto && "a photo of the spot"].filter(Boolean) as string[];
 
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
-    if (!note.trim()) return setErr(`Write the sticky note first. It's the only clue ${R} gets at the start.`);
-    setBusy(true);
+  async function save(submit: boolean) {
+    if (submit && missing.length) return setErr(`Still needed: ${missing.join(", ")}.`);
+    setBusy(submit ? "submit" : "draft");
     setErr(null);
+    setSaved(false);
     try {
       const sb = supabase();
       let path: string | null = null;
       if (photo) {
         const { data: u } = await sb.auth.getUser();
         path = `${u.user!.id}/${crypto.randomUUID()}.jpg`;
-        const blob = await compressImage(photo);
-        const up = await sb.storage.from("spots").upload(path, blob, { contentType: "image/jpeg" });
+        const up = await sb.storage.from("spots").upload(path, await compressImage(photo), { contentType: "image/jpeg" });
         if (up.error) throw up.error;
+        setPhoto(null);
       }
-      const { error } = await sb.rpc("save_hide", { p_note: note, p_hint2: hint2, p_hint3: hint3, p_spot_path: path });
+      const { error } = await sb.rpc("save_clues", { p_note: note, p_hint2: hint2, p_hint3: hint3, p_spot_path: path, p_submit: submit });
       if (error) throw error;
-      onSaved();
+      if (submit) onSaved();
+      else {
+        await refresh();
+        setSaved(true);
+      }
     } catch (e2) {
       setErr(errorText(e2));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
   return (
-    <form onSubmit={save} className="flex flex-col gap-6">
+    <form onSubmit={(e) => { e.preventDefault(); save(true); }} className="flex flex-col gap-6">
+      <p className="text-sm text-cream/80">All four are required. You can save a draft now and finish on the day.</p>
+
       <section className="flex flex-col gap-3">
-        <h2 className="text-base font-bold">1 · Write the sticky note</h2>
+        <h2 className="text-base font-bold">1 · Sticky note</h2>
         <p className="text-sm text-cream/80">{R} sees this the second the hunt starts. Make it a riddle, not a map.</p>
         <div className="sticky-note -rotate-[1.5deg] px-5 pb-4 pt-6">
           <label htmlFor="note" className="sr-only">Sticky note</label>
@@ -138,27 +179,31 @@ function HideForm({ state, onSaved, onCancel }: { state: MyState; onSaved: () =>
       </section>
 
       <section className="flex flex-col gap-2.5">
-        <h2 className="text-base font-bold">2 · Backup hints</h2>
-        <p className="text-sm text-cream/80">They unlock on their own, so {R} never gets stuck even if you&apos;re busy hunting.</p>
-        <label htmlFor="h2" className="text-[13px] font-semibold text-gold">Unlocks after {h2} min</label>
+        <h2 className="text-base font-bold">2 · Two backup hints</h2>
+        <p className="text-sm text-cream/80">They unlock on their own. You can also open them early during the hunt.</p>
+        <label htmlFor="h2" className="text-[13px] font-semibold text-gold">Hint 2 · unlocks after {h2} min</label>
         <Field id="h2" maxLength={300} value={hint2} onChange={(e) => setHint2(e.target.value)} placeholder="e.g. It's near something that whistles." />
-        <label htmlFor="h3" className="text-[13px] font-semibold text-gold">Unlocks after {h3} min</label>
+        <label htmlFor="h3" className="text-[13px] font-semibold text-gold">Hint 3 · unlocks after {h3} min</label>
         <Field id="h3" maxLength={300} value={hint3} onChange={(e) => setHint3(e.target.value)} placeholder="e.g. Top shelf, behind the red mugs." />
       </section>
 
       <section className="flex flex-col gap-2.5">
-        <h2 className="text-base font-bold">3 · Photo of the hiding spot</h2>
-        <p className="text-sm text-cream/80">Only the host sees it, to rescue a hunter who is truly stuck.</p>
+        <h2 className="text-base font-bold">3 · Photo of where you hid the card</h2>
+        <p className="text-sm text-cream/80">The last hint. {R} only sees it if you or the host reveal it.</p>
         <label className="flex min-h-[52px] cursor-pointer items-center justify-center gap-2 rounded-lg border border-cream/30 px-4 font-semibold hover:bg-cream/10">
           <Icon name="camera" size={20} />
-          {photo ? `Photo ready: ${photo.name.slice(0, 24)}` : santa.has_spot_photo ? "Replace the photo" : "Add photo"}
+          {photo ? `Photo ready: ${photo.name.slice(0, 24)}` : santa.has_spot_photo ? "Replace the photo" : "Take the photo"}
           <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
         </label>
         {santa.has_spot_photo && !photo && <p className="text-[13px] text-cream/70">A photo is already saved.</p>}
       </section>
 
       {err && <Notice tone="error">{err}</Notice>}
-      <Button disabled={busy}>{busy ? "Saving…" : santa.hidden_at ? "Save changes" : "Stick it up"}</Button>
+      {saved && <Notice tone="ok">Draft saved. Submit once the card is hidden.</Notice>}
+      <Button disabled={!!busy}>{busy === "submit" ? "Saving…" : submitted ? "Save changes" : "Card is hidden · submit"}</Button>
+      {!submitted && (
+        <Button type="button" variant="ghost" disabled={!!busy} onClick={() => save(false)}>{busy === "draft" ? "Saving…" : "Save draft"}</Button>
+      )}
       {onCancel && <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>}
     </form>
   );

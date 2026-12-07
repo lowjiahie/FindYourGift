@@ -17,13 +17,15 @@ const quick = [
  * Anonymous chat for one gift. `as` is the caller's role in this thread.
  * Neither side ever sees a name: just "Secret Santa" and "Hunter #NN".
  */
-export function Chat({ threadId, as, otherLabel, meLabel, enabled, disabledText }: {
+export function Chat({ threadId, as, otherLabel, meLabel, enabled, disabledText, onSeen }: {
   threadId: string;
   as: "santa" | "hunter";
   otherLabel: string;
   meLabel: string;
   enabled: boolean;
   disabledText: string;
+  /** Called with the newest message id shown, so the nav can clear its unread dot. */
+  onSeen?: (thread: string, id: number) => void;
 }) {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [draft, setDraft] = useState("");
@@ -72,6 +74,11 @@ export function Chat({ threadId, as, otherLabel, meLabel, enabled, disabledText 
   useEffect(() => {
     if (msgs.length) endRef.current?.scrollIntoView({ block: "nearest" });
   }, [msgs.length]);
+
+  const newest = msgs.length ? msgs[msgs.length - 1].id : 0;
+  useEffect(() => {
+    if (newest) onSeen?.(threadId, newest);
+  }, [newest, threadId, onSeen]);
 
   async function send(text: string) {
     const body = text.trim();

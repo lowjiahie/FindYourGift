@@ -27,6 +27,8 @@ test("closing a QR dialog survives fresh polling objects; manual reopening still
     "@/lib/format": { clock: String, num: String }, "@/lib/supabase": {},
     "@/components/Chat": { Chat: "Chat" }, "@/components/ui": ui,
     "@/components/Festive": { Celebrate: "Celebrate" },
+    "@/lib/useAuthedPhoto": { useAuthedPhoto: () => ({ src: null, failed: false }) },
+    "@/components/Scanner": { Scanner: "Scanner", codeFromScan: String },
   });
   const props = {
     state: { event: { phase: "hunting", hunt_started_at: null }, hunter: {

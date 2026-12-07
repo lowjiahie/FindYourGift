@@ -9,6 +9,8 @@ test("ending the event closes check-in UI while preserving completed check-ins",
     "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: "fragment" },
     "@/lib/format": {}, "@/lib/image": {}, "@/lib/supabase": {},
     "@/components/Festive": { Celebrate: "Celebrate" },
+    "@/components/Scanner": { Scanner: "Scanner", codeFromScan: String },
+    "./GiftTab": { PrivateCode: "PrivateCode" },
     "@/components/ui": Object.fromEntries(["Button", "Card", "Eyebrow", "Field", "Icon", "Notice"].map((name) => [name, name])),
   });
   const state = { event: { phase: "hunting" }, me: { number: 2 }, hunter: { found_at: "now", checked_in_at: null } };
