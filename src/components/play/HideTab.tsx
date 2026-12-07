@@ -47,13 +47,13 @@ export function HideTab({ state, now, refresh, onSeen }: {
             <p className="text-[12px] leading-snug text-cream/70">Hide it for {R} to find.</p>
           </div>
           <div className="rounded-xl bg-cream/10 p-3">
-            <p className="text-[12px] font-semibold text-gold">Gift sticker · private</p>
+            <p className="text-[12px] font-semibold text-gold">Private code · for the gift</p>
             <p className="font-mono text-lg font-bold tracking-[0.15em]">{santa.private_code}</p>
-            <p className="text-[12px] leading-snug text-cream/70">Stick it on the gift, put it under the tree.</p>
+            <p className="text-[12px] leading-snug text-cream/70">Write it on a sticky note, stick it on the gift, put it under the tree.</p>
           </div>
         </div>
         <Link href="/play/tag" className="inline-flex min-h-11 items-center gap-2 self-start text-sm font-semibold text-gold underline">
-          <Icon name="print" size={18} /> Print the card and sticker
+          <Icon name="print" size={18} /> Print the QR card
         </Link>
       </section>
 

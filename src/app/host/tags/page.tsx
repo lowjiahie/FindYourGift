@@ -11,8 +11,6 @@ import { Button, Notice, Spinner } from "@/components/ui";
 
 type Tag = { number: number; tag_code: string; private_code: string };
 
-// Gift stickers carry only the private code, so they fit 5 x 10 on a sheet (about 39 x 28 mm).
-const STICKERS = { cols: 5, rows: 10 };
 
 // Grid on one A4 sheet. Cells are about 65x70, 49x56 and 39x40 mm.
 const layouts = {
@@ -22,7 +20,7 @@ const layouts = {
 } as const;
 type PerPage = keyof typeof layouts;
 
-/** Every QR card and gift sticker on as few A4 sheets as possible. Numbers and codes only, never who sends to whom. */
+/** Every QR card on as few A4 sheets as possible. Numbers and public codes only, never who sends to whom. */
 export default function AllTagsPage() {
   const router = useRouter();
   const session = useSession();
@@ -50,10 +48,6 @@ export default function AllTagsPage() {
 
   const layout = layouts[perPage];
   const pages = Array.from({ length: Math.ceil(tags.length / perPage) }, (_, i) => tags.slice(i * perPage, (i + 1) * perPage));
-  const perSticker = STICKERS.cols * STICKERS.rows;
-  // Sorted by code, so the sticker order does not line up with the card numbers.
-  const shuffled = [...tags].sort((a, b) => a.private_code.localeCompare(b.private_code));
-  const stickerPages = Array.from({ length: Math.ceil(tags.length / perSticker) }, (_, i) => shuffled.slice(i * perSticker, (i + 1) * perSticker));
   const local = /\/\/(localhost|127\.|[^/]*\.localhost)/.test(origin);
 
   return (
@@ -62,7 +56,7 @@ export default function AllTagsPage() {
 
       <div className="no-print mx-auto flex w-full max-w-md flex-col gap-3">
         <Link href="/host" className="min-h-11 self-start text-sm font-semibold text-gold underline">← Host dashboard</Link>
-        <h1 className="font-serif text-2xl font-bold">Print QR cards and gift stickers</h1>
+        <h1 className="font-serif text-2xl font-bold">Print all QR cards</h1>
         {tags.length === 0 ? (
           <Notice>Nothing to print yet. Run the draw first.</Notice>
         ) : (
@@ -79,9 +73,9 @@ export default function AllTagsPage() {
               </div>
             </fieldset>
             <p className="text-sm text-cream/80">
-              <strong>{tags.length} QR cards on {pages.length} sheet{pages.length > 1 ? "s" : ""}, then {tags.length} gift stickers on {stickerPages.length} sheet{stickerPages.length > 1 ? "s" : ""}.</strong> Print on A4 at 100% scale, then cut along the dashed lines.
+              <strong>{tags.length} QR cards on {pages.length} sheet{pages.length > 1 ? "s" : ""}.</strong> Print on A4 at 100% scale, then cut along the dashed lines.
             </p>
-            <p className="text-sm text-cream/70">Each Santa picks up the card with their hunter&apos;s number and the sticker with their private code (both are in their Hide tab). Lay them out on a table: handing them out yourself would show you who sends to whom.</p>
+            <p className="text-sm text-cream/70">Each Santa picks up the card with their hunter&apos;s number. Their private code is in their Hide tab: they write it on a sticky note and stick it on the gift. Lay them out on a table: handing them out yourself would show you who sends to whom.</p>
             <p className="text-sm text-cream/70">You are playing too, so try not to read your own number&apos;s codes while you cut.</p>
             {local && <Notice tone="error">These QR codes point to {origin}, which only works on this computer. Print from your live website before the event.</Notice>}
             <Button variant="gold" onClick={() => window.print()}>Print</Button>
@@ -102,18 +96,6 @@ export default function AllTagsPage() {
                   <QR value={`${origin}/play?tab=gift&t=${encodeURIComponent(t.tag_code)}`} size={160} label={`QR card for ${num(t.number)}`} />
                 </div>
                 <p className="font-mono font-bold tracking-wider" style={{ fontSize: layout.small }}>{t.tag_code}</p>
-              </div>
-            ))}
-          </section>
-        ))}
-        {stickerPages.map((page, i) => (
-          <section key={`s${i}`} aria-label={`Sticker sheet ${i + 1}`}
-            className="mx-auto mb-5 grid bg-white text-ink print:m-0 print:break-after-page print:last:break-after-auto"
-            style={{ width: "194mm", height: "279mm", gridTemplateColumns: `repeat(${STICKERS.cols}, 1fr)`, gridTemplateRows: `repeat(${STICKERS.rows}, 1fr)` }}>
-            {page.map((t) => (
-              <div key={t.private_code} className="flex min-h-0 min-w-0 flex-col items-center justify-center overflow-hidden border border-dashed border-ink-soft/50 text-center leading-tight">
-                <p className="text-[6.5pt] font-bold uppercase tracking-wider text-pine">Gift · private code</p>
-                <p className="font-mono text-[18pt] font-bold tracking-[0.15em]">{t.private_code}</p>
               </div>
             ))}
           </section>

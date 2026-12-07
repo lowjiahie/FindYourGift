@@ -16,7 +16,7 @@ export type SantaJob = {
   recipient_wish?: string | null;
   /** Public code on the QR card the Santa hides. */
   tag_code: string;
-  /** Private code on the sticker on the gift under the tree. */
+  /** Private code the Santa writes on a sticky note on the gift under the tree. */
   private_code: string;
   note: string | null;
   hint2: string | null;

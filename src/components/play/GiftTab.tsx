@@ -112,7 +112,7 @@ export function PrivateCode({ code }: { code: string | null }) {
     <div className="flex flex-col items-center gap-1 rounded-2xl bg-cream px-6 py-4 text-ink">
       <p className="text-xs font-bold uppercase tracking-widest text-berry">Your private code</p>
       <p className="font-mono text-4xl font-bold tracking-[0.25em]">{code ?? "·····"}</p>
-      <p className="text-xs text-ink-soft">It&apos;s on the sticker of your gift under the tree</p>
+      <p className="text-xs text-ink-soft">Your Santa wrote it on a sticky note on your gift</p>
     </div>
   );
 }

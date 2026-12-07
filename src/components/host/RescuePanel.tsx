@@ -81,7 +81,7 @@ export function RescuePanel({ number, onClose, onChanged }: { number: number; on
               <dt className="font-semibold">Hint 2</dt><dd>{data.hint2 ?? "–"}</dd>
               <dt className="font-semibold">Hint 3</dt><dd>{data.hint3 ?? "–"}</dd>
               <dt className="font-semibold">QR card code</dt><dd className="font-mono">{data.tag_code}</dd>
-              <dt className="font-semibold">Gift sticker</dt><dd className="font-mono">{data.private_code}</dd>
+              <dt className="font-semibold">Private code</dt><dd className="font-mono">{data.private_code}</dd>
               <dt className="font-semibold">They can see</dt><dd>up to {levelName(data.level)}{data.found_at ? " · card already found" : ""}</dd>
             </dl>
             {photo ? (

@@ -189,7 +189,7 @@ function GameControls({ phase, rows, run }: { phase: string; rows: HostRow[]; ru
       )}
       {(phase === "hiding" || phase === "hunting") && (
         <Link href="/host/tags" className="flex min-h-12 items-center justify-center gap-2 rounded-lg border border-cream/30 font-semibold hover:bg-cream/10">
-          <Icon name="print" size={18} /> Print all QR cards and gift stickers
+          <Icon name="print" size={18} /> Print all QR cards
         </Link>
       )}
       {phase === "hiding" && (

@@ -113,7 +113,7 @@ function CheckIn({ initialCode, refresh, myNumber, privateCode }: { initialCode?
       </Step>
 
       <Step n={2} done={false} title="Pick up your gift">
-        <p className="text-sm">Find the gift under the tree with this sticker.</p>
+        <p className="text-sm">Find the gift under the tree with this code on its sticky note.</p>
         <PrivateCode code={privateCode} />
       </Step>
 

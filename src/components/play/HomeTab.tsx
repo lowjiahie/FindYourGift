@@ -21,7 +21,7 @@ export function HomeTab({ state, wall, now, go, refresh }: {
   let next: { title: string; body: string; cta?: string; tab?: Tab };
   if (phase === "ended") next = { title: "Merry Christmas!", body: "The event has ended. Check the tree for everyone's photos.", cta: "See the photo wall", tab: "tree" };
   else if (phase === "setup") next = { title: "You're on the list", body: "When the host runs the draw, you'll get your number and the number you're Santa for." };
-  else if (phase === "hiding" && !santa?.hidden_at) next = { title: `Your Santa job for ${R}`, body: `Buy the gift and stick the private code on it. Hide ${R}'s QR card, then write the sticky note, two hints and a photo of the spot.`, cta: "Open my Santa job", tab: "hide" };
+  else if (phase === "hiding" && !santa?.hidden_at) next = { title: `Your Santa job for ${R}`, body: `Buy the gift and stick your private code on it with a sticky note. Hide ${R}'s QR card, then write the sticky note, two hints and a photo of the spot.`, cta: "Open my Santa job", tab: "hide" };
   else if (phase === "hiding") next = { title: "All set. Now we wait.", body: "Your clues are sealed until the host starts the hunt. Make sure the gift is under the tree.", cta: "Edit my clues", tab: "hide" };
   else if (hunter && !hunter.found_at && phase === "hunting") next = { title: `Find your QR card ${num(me?.number)}`, body: "Your sticky note is open. Find the card, scan it, and it gives you the code for your gift.", cta: "Open my sticky note", tab: "gift" };
   else if (hunter?.found_at && !hunter.checked_in_at) next = { title: "Claim your gift at the tree", body: `Find the gift with your private code ${hunter.private_code ?? ""}, scan the big screen and snap a photo.`, cta: "Go to the tree", tab: "tree" };
