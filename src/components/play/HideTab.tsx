@@ -1,13 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import {
+  Camera, Check, Clock, EyeOff, Gift, Heart, Hourglass, ImageIcon, Lightbulb, MapPin, MessageCircle, Pencil, Printer,
+  QrCode, Send, Sparkles, StickyNote, TreePine,
+} from "lucide-react";
 import { clock, num } from "@/lib/format";
 import { compressImage } from "@/lib/image";
 import { errorText, supabase } from "@/lib/supabase";
 import type { MyState } from "@/lib/types";
 import { Chat } from "@/components/Chat";
-import { Button, Eyebrow, Field, Icon, Notice } from "@/components/ui";
+import { Button, Field, Notice } from "@/components/ui";
+import { Chip, HintLadder, HuntTrack, SectionTitle } from "./Bits";
 import { Locked } from "./GiftTab";
 
 /** My job as Santa: hide the QR card, put the gift under the tree, guide the hunter. */
@@ -26,72 +31,134 @@ export function HideTab({ state, now, refresh, onSeen }: {
 
   return (
     <>
-      <div>
-        <Eyebrow>You send to {R} · your name stays hidden</Eyebrow>
-        <h1 className="font-serif text-3xl font-bold">{submitted ? `Help ${R} find it` : `Your Santa job for ${R}`}</h1>
-      </div>
+      <header className="flex items-center gap-4">
+        <span className="bob flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-2xl bg-berry shadow-lg">
+          <span className="text-[10px] font-bold uppercase tracking-widest text-white/80">For</span>
+          <span className="font-serif text-3xl font-bold leading-none text-white">{R}</span>
+        </span>
+        <div className="min-w-0">
+          <p className="flex items-center gap-1.5 text-sm text-gold"><EyeOff size={15} aria-hidden="true" /> They never see your name</p>
+          <h1 className="font-serif text-3xl font-bold leading-tight">{submitted ? `Help ${R} find it` : "Your Santa job"}</h1>
+        </div>
+      </header>
 
-      <section className="border-l-2 border-gold pl-3">
-        <h2 className="text-[13px] font-semibold text-gold">{R}&apos;s wish</h2>
-        <p className="mt-1 whitespace-pre-wrap break-words text-[15px] leading-snug">
-          {santa.recipient_wish ?? (phase === "hiding" ? `${R} hasn't written a wish yet. Check back before you shop.` : "No wish was written. Surprise them!")}
+      <section className="relative rounded-2xl bg-cream/5 p-4 pl-14" aria-label={`${R}'s wish`}>
+        <span className="absolute left-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-berry/80 text-white">
+          <Heart size={16} className="fill-white" aria-hidden="true" />
+        </span>
+        <p className="text-[13px] font-semibold text-gold">{R} wishes for…</p>
+        <p className="mt-0.5 whitespace-pre-wrap break-words font-hand text-2xl leading-tight">
+          {santa.recipient_wish ?? (phase === "hiding" ? "No wish yet. Check back before you shop!" : "No wish. Surprise them!")}
         </p>
       </section>
 
-      <section className="flex flex-col gap-3 border-t border-cream/15 pt-4">
-        <h2 className="text-base font-bold">Your two codes</h2>
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="rounded-xl bg-cream/10 p-3">
-            <p className="text-[12px] font-semibold text-gold">QR card · hide this</p>
-            <p className="font-mono text-lg font-bold tracking-wide">{santa.tag_code}</p>
-            <p className="text-[12px] leading-snug text-cream/70">Hide it for {R} to find.</p>
-          </div>
-          <div className="rounded-xl bg-cream/10 p-3">
-            <p className="text-[12px] font-semibold text-gold">Private code · for the gift</p>
-            <p className="font-mono text-lg font-bold tracking-[0.15em]">{santa.private_code}</p>
-            <p className="text-[12px] leading-snug text-cream/70">Write it on a sticky note, stick it on the gift, put it under the tree.</p>
-          </div>
-        </div>
-        <Link href="/play/tag" className="inline-flex min-h-11 items-center gap-2 self-start text-sm font-semibold text-gold underline">
-          <Icon name="print" size={18} /> Lost the card? Print it yourself
-        </Link>
-      </section>
+      <Codes santa={santa} R={R} />
 
       {phase === "setup" ? null : showForm ? (
         <HideForm state={state} refresh={refresh} onSaved={async () => { setEditing(false); await refresh(); }} onCancel={submitted ? () => setEditing(false) : undefined} />
       ) : (
         <>
-          <div className="flex items-center gap-3 border-y border-cream/15 py-3">
-            <div className="flex-1">
-              <p className="font-bold">Hunter {R}</p>
-              <p className="text-[13px] text-cream/75">{hunterStatus(state, now)}</p>
+          <HunterCard state={state} now={now} refresh={refresh} />
+          <section className="flex flex-col gap-2">
+            <p className="flex items-center gap-1.5 text-[13px] font-semibold text-cream/70"><StickyNote size={15} aria-hidden="true" /> Your riddle</p>
+            <div className="sticky-note sway px-5 pb-5 pt-6">
+              <p className="font-hand text-2xl leading-tight">{santa.note}</p>
             </div>
-            {phase === "hunting" && <span className="text-sm font-semibold text-gold">{santa.hunter_level >= 4 ? "Photo shown" : `Hint ${santa.hunter_level}/3`}</span>}
-          </div>
-          {phase === "hunting" && !santa.found_at && <UnlockNext level={santa.hunter_level} refresh={refresh} />}
-          <div className="sticky-note rotate-1 px-5 pb-5 pt-6">
-            <p className="font-hand text-2xl leading-tight">{santa.note}</p>
-          </div>
-          {canEdit && <Button variant="ghost" onClick={() => setEditing(true)}>Edit note and hints</Button>}
-          {santa.thanks && <Notice tone="ok">Hunter {R} says: &ldquo;{santa.thanks}&rdquo;</Notice>}
+          </section>
+          {canEdit && <Button variant="ghost" onClick={() => setEditing(true)}><Pencil size={17} aria-hidden="true" /> Edit clues</Button>}
+          {santa.thanks && (
+            <div className="pop flex items-start gap-3 rounded-2xl bg-gold/15 p-4">
+              <Heart size={22} className="bob mt-0.5 shrink-0 fill-berry text-berry" aria-hidden="true" />
+              <p><span className="block text-[13px] font-semibold text-gold">{R} says thank you</span><span className="font-hand text-2xl leading-tight">&ldquo;{santa.thanks}&rdquo;</span></p>
+            </div>
+          )}
         </>
       )}
 
       {(phase === "hunting" || phase === "ended") && (
-        <>
-          <h2 className="mt-2 text-base font-bold">Chat with Hunter {R}</h2>
-          <p className="-mt-3 text-[13px] text-cream/75">Both sides stay anonymous: you are &quot;Secret Santa&quot;, they are &quot;Hunter {R}&quot;.</p>
+        <section className="flex flex-col gap-3">
+          <h2 className="flex items-center gap-2 text-base font-bold"><MessageCircle size={18} className="text-gold" aria-hidden="true" /> Chat with {R}</h2>
+          <p className="-mt-2 text-[13px] text-cream/70">You&apos;re &quot;Secret Santa&quot; to them. Tap Hot / Warm / Cold for quick clues.</p>
           <Chat threadId={santa.thread_id} as="santa" otherLabel={`Hunter ${R}`} meLabel="You · as Secret Santa"
             enabled={phase === "hunting"} disabledText="Chat is closed." onSeen={onSeen} />
-        </>
+        </section>
       )}
     </>
   );
 }
 
+/** The two codes, drawn like the real things: a QR card to hide and a sticky note for the gift. */
+function Codes({ santa, R }: { santa: NonNullable<MyState["santa"]>; R: string }) {
+  return (
+    <section className="flex flex-col gap-3" aria-label="Your two codes">
+      <div className="grid grid-cols-2 gap-3">
+        <figure className="flex flex-col items-center gap-2">
+          <div className="sway flex w-full max-w-[140px] flex-col items-center gap-0.5 rounded-lg border-2 border-dashed border-berry bg-white px-2 py-2.5 text-ink shadow-lg">
+            <span className="font-serif text-xl font-bold leading-none text-pine">{R}</span>
+            <QrCode size={44} strokeWidth={1.4} aria-hidden="true" />
+            <span className="font-mono text-[12px] font-bold">{santa.tag_code}</span>
+          </div>
+          <figcaption className="flex items-center gap-1 text-center text-[13px] font-semibold"><EyeOff size={14} className="text-gold" aria-hidden="true" /> Hide this card</figcaption>
+        </figure>
+        <figure className="flex flex-col items-center gap-2">
+          <div className="sticky-note flex w-full max-w-[140px] -rotate-2 flex-col items-center px-2 pb-3 pt-5">
+            <span className="text-[10px] font-bold uppercase tracking-widest text-[#6b5a10]">Private code</span>
+            <span className="font-mono text-2xl font-bold tracking-[0.12em]">{santa.private_code}</span>
+          </div>
+          <figcaption className="flex items-center gap-1 text-center text-[13px] font-semibold"><Gift size={14} className="text-gold" aria-hidden="true" /> Write it, stick on gift</figcaption>
+        </figure>
+      </div>
+      <p className="flex flex-wrap justify-center gap-1.5">
+        <Chip icon={TreePine}>Gift goes under the tree</Chip>
+        <Link href="/play/tag" className="inline-flex items-center gap-1.5 rounded-full bg-cream/10 px-2.5 py-1 text-[13px] font-semibold text-gold underline-offset-2 hover:underline">
+          <Printer size={14} aria-hidden="true" /> Lost the card?
+        </Link>
+      </p>
+    </section>
+  );
+}
+
+/** How my hunter is doing, and the buttons to help them. */
+function HunterCard({ state, now, refresh }: { state: MyState; now: number; refresh: () => Promise<void> }) {
+  const s = state.santa!;
+  const R = num(s.recipient_number);
+  const phase = state.event.phase;
+  const start = state.event.hunt_started_at ? new Date(state.event.hunt_started_at).getTime() : now;
+  const status = phase === "hiding" ? "Clues locked in. Waiting for the hunt."
+    : s.checked_in_at ? "Gift claimed! Nice work, Santa."
+    : s.found_at ? "Card found! Heading to the tree."
+    : `Searching for ${clock((now - start) / 1000)}`;
+
+  return (
+    <section className="flex flex-col gap-4 rounded-2xl bg-pine-dark/70 p-4" aria-label={`Hunter ${R}`}>
+      <div className="flex items-center justify-between gap-3">
+        <p className="font-bold">Hunter {R}</p>
+        {phase === "hunting" && !s.found_at ? (
+          <span className="inline-flex items-center gap-1.5 text-sm font-semibold tabular-nums text-cream/80">
+            <span className="live-dot h-2 w-2 rounded-full bg-berry" aria-hidden="true" /> {clock((now - start) / 1000)}
+          </span>
+        ) : phase === "hiding" ? (
+          <Hourglass size={18} className="spin-slow text-gold" aria-label="Waiting" />
+        ) : null}
+      </div>
+      <HuntTrack started={phase !== "hiding"} found={!!s.found_at} claimed={!!s.checked_in_at} />
+      <p className="text-center text-[13px] text-cream/75">{status}</p>
+      {phase === "hunting" && !s.found_at && (
+        <>
+          <div className="border-t border-cream/10 pt-3">
+            <p className="mb-3 text-center text-[13px] font-semibold text-cream/70">What {R} can see</p>
+            <HintLadder level={s.hunter_level} />
+          </div>
+          <UnlockNext level={s.hunter_level} refresh={refresh} />
+        </>
+      )}
+    </section>
+  );
+}
+
 function UnlockNext({ level, refresh }: { level: number; refresh: () => Promise<void> }) {
   const [msg, setMsg] = useState<string | null>(null);
-  if (level >= 4) return <Notice tone="ok">Every hint and the photo are open to your hunter.</Notice>;
+  if (level >= 4) return <p className="flex items-center justify-center gap-1.5 text-sm text-gold"><Sparkles size={16} aria-hidden="true" /> Everything is open to them</p>;
   async function unlock() {
     const { error } = await supabase().rpc("santa_unlock_next");
     setMsg(error ? errorText(error) : null);
@@ -100,21 +167,12 @@ function UnlockNext({ level, refresh }: { level: number; refresh: () => Promise<
   return (
     <>
       <Button variant="gold" onClick={unlock}>
-        <Icon name={level === 3 ? "camera" : "bulb"} size={18} />
-        {level === 3 ? "Show them the photo of the spot" : `Unlock hint ${level + 1} now`}
+        {level === 3 ? <Camera size={18} aria-hidden="true" /> : <Lightbulb size={18} aria-hidden="true" />}
+        {level === 3 ? "Show them the photo" : `Give hint ${level + 1} now`}
       </Button>
       {msg && <Notice tone="error">{msg}</Notice>}
     </>
   );
-}
-
-function hunterStatus(state: MyState, now: number) {
-  const s = state.santa!;
-  if (state.event.phase === "hiding") return "Waiting for the hunt to start";
-  if (s.checked_in_at) return "Found the card and claimed the gift!";
-  if (s.found_at) return "Found the card! On the way to the tree";
-  const start = state.event.hunt_started_at ? new Date(state.event.hunt_started_at).getTime() : now;
-  return `Searching for ${clock((now - start) / 1000)}`;
 }
 
 function HideForm({ state, refresh, onSaved, onCancel }: { state: MyState; refresh: () => Promise<void>; onSaved: () => void; onCancel?: () => void }) {
@@ -125,15 +183,32 @@ function HideForm({ state, refresh, onSaved, onCancel }: { state: MyState; refre
   const [hint2, setHint2] = useState(santa.hint2 ?? "");
   const [hint3, setHint3] = useState(santa.hint3 ?? "");
   const [photo, setPhoto] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState<"draft" | "submit" | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const h2 = state.event.hint2_after_min ?? 15;
   const h3 = state.event.hint3_after_min ?? 30;
   const hasPhoto = !!photo || santa.has_spot_photo;
-  const missing = [!note.trim() && "the sticky note", !hint2.trim() && "hint 2", !hint3.trim() && "hint 3", !hasPhoto && "a photo of the spot"].filter(Boolean) as string[];
+  const parts = [
+    { label: "Riddle", done: !!note.trim() },
+    { label: "Hint 2", done: !!hint2.trim() },
+    { label: "Hint 3", done: !!hint3.trim() },
+    { label: "Photo", done: hasPhoto },
+  ];
+  const ready = parts.filter((p) => p.done).length;
+
+  useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect -- preview of the picked file */
+    if (!photo) return setPreview(null);
+    const url = URL.createObjectURL(photo);
+    setPreview(url);
+    /* eslint-enable react-hooks/set-state-in-effect */
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
 
   async function save(submit: boolean) {
+    const missing = parts.filter((p) => !p.done).map((p) => p.label.toLowerCase());
     if (submit && missing.length) return setErr(`Still needed: ${missing.join(", ")}.`);
     setBusy(submit ? "submit" : "draft");
     setErr(null);
@@ -164,13 +239,30 @@ function HideForm({ state, refresh, onSaved, onCancel }: { state: MyState; refre
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); save(true); }} className="flex flex-col gap-6">
-      <p className="text-sm text-cream/80">All four are required. You can save a draft now and finish on the day.</p>
+      <div className="flex flex-col gap-2.5 rounded-2xl bg-pine-dark/70 p-4">
+        <div className="flex items-baseline justify-between">
+          <p className="font-bold">Clues for {R}</p>
+          <span className="text-sm font-semibold tabular-nums text-gold">{ready} / 4 ready</span>
+        </div>
+        <div className="h-2 overflow-hidden rounded-full bg-cream/10">
+          <div className="h-full rounded-full bg-gold transition-all duration-500" style={{ width: `${(ready / 4) * 100}%` }} />
+        </div>
+        <ul className="flex justify-between">
+          {parts.map((p) => (
+            <li key={p.label} className={`flex items-center gap-1 text-[12px] font-semibold ${p.done ? "text-gold" : "text-cream/50"}`}>
+              {p.done ? <Check key="y" size={14} strokeWidth={3} className="pop" aria-hidden="true" /> : <span className="h-3 w-3 rounded-full border-2 border-current" aria-hidden="true" />}
+              {p.label}<span className="sr-only">{p.done ? " ready" : " missing"}</span>
+            </li>
+          ))}
+        </ul>
+        {!submitted && <p className="text-[12px] text-cream/60">Save a draft any time. Submit once the card is hidden.</p>}
+      </div>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-base font-bold">1 · Sticky note</h2>
-        <p className="text-sm text-cream/80">{R} sees this the second the hunt starts. Make it a riddle, not a map.</p>
+        <SectionTitle icon={StickyNote} done={!!note.trim()}>Riddle note</SectionTitle>
+        <p className="-mt-1 flex items-center gap-1.5 text-[13px] text-cream/70"><Sparkles size={14} className="text-gold" aria-hidden="true" /> Opens the second the hunt starts. A riddle, not a map.</p>
         <div className="sticky-note -rotate-[1.5deg] px-5 pb-4 pt-6">
-          <label htmlFor="note" className="sr-only">Sticky note</label>
+          <label htmlFor="note" className="sr-only">Riddle note</label>
           <textarea id="note" rows={4} maxLength={400} value={note} onChange={(e) => setNote(e.target.value)}
             placeholder="Where the beans live and the mornings begin… look up high."
             className="min-h-32 w-full resize-none bg-transparent font-hand text-[26px] leading-tight text-sticky-ink placeholder:text-sticky-ink/55 focus-visible:outline-none" />
@@ -178,30 +270,41 @@ function HideForm({ state, refresh, onSaved, onCancel }: { state: MyState; refre
         </div>
       </section>
 
-      <section className="flex flex-col gap-2.5">
-        <h2 className="text-base font-bold">2 · Two backup hints</h2>
-        <p className="text-sm text-cream/80">They unlock on their own. You can also open them early during the hunt.</p>
-        <label htmlFor="h2" className="text-[13px] font-semibold text-gold">Hint 2 · unlocks after {h2} min</label>
-        <Field id="h2" maxLength={300} value={hint2} onChange={(e) => setHint2(e.target.value)} placeholder="e.g. It's near something that whistles." />
-        <label htmlFor="h3" className="text-[13px] font-semibold text-gold">Hint 3 · unlocks after {h3} min</label>
-        <Field id="h3" maxLength={300} value={hint3} onChange={(e) => setHint3(e.target.value)} placeholder="e.g. Top shelf, behind the red mugs." />
+      <section className="flex flex-col gap-3">
+        <SectionTitle icon={Lightbulb} done={!!hint2.trim() && !!hint3.trim()}>Two backup hints</SectionTitle>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="h2" className="flex items-center justify-between text-[13px] font-semibold">Hint 2 <Chip icon={Clock}>after {h2} min</Chip></label>
+          <Field id="h2" maxLength={300} value={hint2} onChange={(e) => setHint2(e.target.value)} placeholder="e.g. It's near something that whistles." />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="h3" className="flex items-center justify-between text-[13px] font-semibold">Hint 3 <Chip icon={Clock}>after {h3} min</Chip></label>
+          <Field id="h3" maxLength={300} value={hint3} onChange={(e) => setHint3(e.target.value)} placeholder="e.g. Top shelf, behind the red mugs." />
+        </div>
       </section>
 
-      <section className="flex flex-col gap-2.5">
-        <h2 className="text-base font-bold">3 · Photo of where you hid the card</h2>
-        <p className="text-sm text-cream/80">The last hint. {R} only sees it if you or the host reveal it.</p>
-        {state.event.area && <p className="rounded-lg bg-cream/10 px-3 py-2 text-[13px]"><span className="font-semibold text-gold">Allowed area:</span> {state.event.area}</p>}
-        <label className="flex min-h-[52px] cursor-pointer items-center justify-center gap-2 rounded-lg border border-cream/30 px-4 font-semibold hover:bg-cream/10">
-          <Icon name="camera" size={20} />
-          {photo ? `Photo ready: ${photo.name.slice(0, 24)}` : santa.has_spot_photo ? "Replace the photo" : "Take the photo"}
+      <section className="flex flex-col gap-3">
+        <SectionTitle icon={Camera} done={hasPhoto}>Photo of the hiding spot</SectionTitle>
+        <p className="-mt-1 flex items-center gap-1.5 text-[13px] text-cream/70"><Lightbulb size={14} className="text-gold" aria-hidden="true" /> The last hint. {R} only sees it if you or the host reveal it.</p>
+        {state.event.area && <p className="flex items-start gap-2 rounded-xl bg-cream/10 px-3 py-2 text-[13px]"><MapPin size={16} className="mt-0.5 shrink-0 text-gold" aria-hidden="true" /> {state.event.area}</p>}
+        <label className="relative flex min-h-[120px] cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border-2 border-dashed border-cream/30 px-4 py-5 font-semibold hover:bg-cream/5">
+          {preview ? (
+            // eslint-disable-next-line @next/next/no-img-element -- local preview blob
+            <img src={preview} alt="Your hiding-spot photo" className="pop max-h-48 w-full rounded-xl object-cover" />
+          ) : (
+            <span className={`flex h-14 w-14 items-center justify-center rounded-full ${santa.has_spot_photo ? "bg-gold text-[#1b140a]" : "bg-cream/10 text-gold"}`}>
+              {santa.has_spot_photo ? <ImageIcon size={26} aria-hidden="true" /> : <Camera size={26} aria-hidden="true" />}
+            </span>
+          )}
+          <span>{photo ? "Retake" : santa.has_spot_photo ? "Photo saved · tap to replace" : "Take the photo"}</span>
           <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
         </label>
-        {santa.has_spot_photo && !photo && <p className="text-[13px] text-cream/70">A photo is already saved.</p>}
       </section>
 
       {err && <Notice tone="error">{err}</Notice>}
-      {saved && <Notice tone="ok">Draft saved. Submit once the card is hidden.</Notice>}
-      <Button disabled={!!busy}>{busy === "submit" ? "Saving…" : submitted ? "Save changes" : "Card is hidden · submit"}</Button>
+      {saved && <p role="status" className="pop flex items-center justify-center gap-2 rounded-lg bg-gold/15 px-4 py-3 text-sm font-semibold"><Check size={16} aria-hidden="true" /> Draft saved</p>}
+      <Button disabled={!!busy} className={ready === 4 && !submitted ? "glow" : ""}>
+        <Send size={18} aria-hidden="true" /> {busy === "submit" ? "Saving…" : submitted ? "Save changes" : "Card is hidden · submit"}
+      </Button>
       {!submitted && (
         <Button type="button" variant="ghost" disabled={!!busy} onClick={() => save(false)}>{busy === "draft" ? "Saving…" : "Save draft"}</Button>
       )}

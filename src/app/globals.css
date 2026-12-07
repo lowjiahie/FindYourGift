@@ -143,6 +143,28 @@ button:not(:disabled):active {
     opacity: 1;
   }
 }
+/* A live "recording" dot. */
+.live-dot {
+  position: relative;
+}
+.live-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: inherit;
+  animation: ping 1.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+@keyframes ping {
+  75%, 100% { transform: scale(2.4); opacity: 0; }
+}
+.spin-slow {
+  animation: spin 2.4s linear infinite;
+}
+@keyframes spin {
+  to { rotate: 360deg; }
+}
+
 /* ---- guide page motion ---- */
 .reveal {
   opacity: 0;
@@ -230,7 +252,9 @@ button:not(:disabled):active {
   .appear,
   .tick,
   .sparkle,
-  .drop-in {
+  .drop-in,
+  .spin-slow,
+  .live-dot::after {
     animation: none;
     opacity: 1;
   }

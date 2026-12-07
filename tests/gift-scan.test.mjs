@@ -21,7 +21,7 @@ test("closing a QR dialog survives fresh polling objects; manual reopening still
     },
   };
   const jsx = (type, props) => ({ type, props });
-  const ui = Object.fromEntries(["Button", "Eyebrow", "Field", "Icon", "Notice"].map((name) => [name, name]));
+  const ui = Object.fromEntries(["Button", "Field"].map((name) => [name, name]));
   const { GiftTab } = loadSource("../../src/components/play/GiftTab.tsx", {
     react, "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: "fragment" },
     "@/lib/format": { clock: String, num: String }, "@/lib/supabase": {},
@@ -29,6 +29,8 @@ test("closing a QR dialog survives fresh polling objects; manual reopening still
     "@/components/Festive": { Celebrate: "Celebrate" },
     "@/lib/useAuthedPhoto": { useAuthedPhoto: () => ({ src: null, failed: false }) },
     "@/components/Scanner": { Scanner: "Scanner", codeFromScan: String },
+    "lucide-react": new Proxy({}, { get: (_, name) => name }),
+    "./Bits": { Chip: "Chip", HintLadder: "HintLadder" },
   });
   const props = {
     state: { event: { phase: "hunting", hunt_started_at: null }, hunter: {
