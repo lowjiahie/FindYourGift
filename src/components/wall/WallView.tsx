@@ -1,8 +1,9 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft, Award as AwardIcon, Camera, Clock, Gift, Hourglass, KeyRound, MessageCircle, PartyPopper, QrCode, Snowflake,
+  ArrowLeft, Camera, Clock, Gift, Hourglass, KeyRound, PartyPopper, QrCode, Snowflake,
   Sparkles, Timer, type LucideIcon,
 } from "lucide-react";
 import { checkinPhotoUrl } from "@/lib/supabase";
@@ -23,10 +24,11 @@ export function WallView({ wall, now, toast }: { wall: WallData; now: number; to
     <main className="relative min-h-dvh overflow-hidden">
       <BigSnow />
       <div className="relative z-10"><Lights /></div>
+      <Characters />
       {toast && <Spotlight r={toast} />}
 
       <div className="relative z-10 grid min-h-[calc(100dvh-16px)] grid-cols-1 gap-8 p-8 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)_minmax(280px,340px)]">
-        {/* left: title, counter, how to claim */}
+        {/* left: title, counter, tree, how to claim */}
         <section className="flex flex-col gap-6">
           <div className="flex items-center justify-between gap-3">
             <Link href="/host" className="flex min-h-11 items-center gap-1.5 rounded-xl border-[1.5px] border-cream/35 bg-cream/5 px-3 text-sm font-semibold hover:bg-cream/15">
@@ -36,13 +38,13 @@ export function WallView({ wall, now, toast }: { wall: WallData; now: number; to
           </div>
           <div>
             <p className="flex items-center gap-2 text-sm font-bold uppercase tracking-[0.15em] text-gold"><span className="live-dot h-2.5 w-2.5 rounded-full bg-berry" aria-hidden="true" /> Live from the tree</p>
-            <h1 className="font-serif text-5xl font-bold leading-tight">{wall.event.name}</h1>
+            <h1 className="font-serif text-4xl font-bold leading-tight">{wall.event.name}</h1>
           </div>
 
           <div className="flex flex-col gap-3 rounded-3xl bg-pine-dark/70 p-5">
             <p className="flex items-center gap-2 text-sm font-semibold text-cream/75"><Gift size={18} className="text-gold" aria-hidden="true" /> Gifts claimed</p>
             <p className="flex items-baseline gap-3">
-              <span key={wall.checked_in} className="pop font-serif text-8xl font-bold leading-none text-gold">{wall.checked_in}</span>
+              <span key={wall.checked_in} className="pop font-serif text-7xl font-bold leading-none text-gold">{wall.checked_in}</span>
               <span className="text-3xl text-cream/70">/ {wall.total}</span>
             </p>
             <div className="h-4 overflow-hidden rounded-full bg-cream/10">
@@ -56,37 +58,23 @@ export function WallView({ wall, now, toast }: { wall: WallData; now: number; to
             </p>
           </div>
 
+          <BigTree progress={pct / 100} gifts={waiting} done={phase === "ended" || (wall.total > 0 && waiting === 0)} />
+
           {(phase === "hunting" || phase === "hiding") && (
-            <div className="mt-auto flex flex-col gap-3 rounded-3xl bg-cream p-5 text-ink shadow-2xl">
-              <p className="font-serif text-2xl font-bold">How to claim</p>
+            <div className="mt-auto grid grid-cols-2 gap-2 rounded-3xl bg-cream p-4 text-ink shadow-2xl">
+              <p className="col-span-2 font-serif text-xl font-bold">How to claim</p>
               <HowStep icon={QrCode} n={1}>Find <b>your</b> QR card</HowStep>
-              <HowStep icon={KeyRound} n={2}>Scan it to get your private code</HowStep>
-              <HowStep icon={Gift} n={3}>Find the gift with that code here</HowStep>
-              <HowStep icon={Camera} n={4}>Type the code in the <b>Tree</b> tab + photo</HowStep>
+              <HowStep icon={KeyRound} n={2}>Scan it for your code</HowStep>
+              <HowStep icon={Gift} n={3}>Find the gift with it</HowStep>
+              <HowStep icon={Camera} n={4}>Type it in + photo</HowStep>
             </div>
           )}
         </section>
 
-        {/* centre: the tree, then the photos */}
-        <section className="flex min-w-0 flex-col items-center gap-6">
-          <BigTree progress={pct / 100} gifts={waiting} done={phase === "ended" || (wall.total > 0 && waiting === 0)} />
-          <div className="w-full">
-            <h2 className="mb-4 flex items-center gap-2 font-serif text-3xl font-bold"><Camera size={26} className="text-gold" aria-hidden="true" /> Photo wall</h2>
-            {wall.recent.length === 0 ? (
-              <div className="flex items-center justify-center gap-3 rounded-3xl border-2 border-dashed border-cream/25 p-8 text-center text-xl text-cream/70">
-                <Sparkles size={24} className="sparkle text-gold" aria-hidden="true" /> The first gift to be claimed shows up here.
-              </div>
-            ) : (
-              <div className="grid grid-cols-3 gap-5 md:grid-cols-4 xl:grid-cols-6">
-                {wall.recent.map((r, i) => (
-                  <Polaroid key={`${r.number}-${r.checked_in_at}`} r={r} i={i} />
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
+        {/* centre: the photo wall is the star of the show */}
+        <PhotoWall recent={wall.recent} now={now} />
 
-        {/* right: latest, feed, awards */}
+        {/* right: latest check-ins */}
         <section className="flex flex-col gap-6">
           <div className="flex flex-col gap-3">
             <h2 className="flex items-center gap-2 font-serif text-3xl font-bold"><Sparkles size={24} className="sparkle text-gold" aria-hidden="true" /> Just claimed</h2>
@@ -100,19 +88,13 @@ export function WallView({ wall, now, toast }: { wall: WallData; now: number; to
               <p className="flex items-center gap-2 text-cream/70"><Hourglass size={18} className="spin-slow" aria-hidden="true" /> Nobody yet. Who will be first?</p>
             )}
             <ul className="flex flex-col">
-              {wall.recent.slice(1, 5).map((r) => (
+              {wall.recent.slice(1, 10).map((r) => (
                 <li key={`${r.number}-${r.checked_in_at}`} className="flex items-center gap-2 border-b border-cream/15 py-2.5">
                   <Gift size={16} className="text-gold" aria-hidden="true" /> {first(r.name)} {num(r.number)}
                   <span className="ml-auto text-sm tabular-nums text-cream/60">{r.seconds != null ? clock(r.seconds) : ""}</span>
                 </li>
               ))}
             </ul>
-          </div>
-          <div className="mt-auto flex flex-col gap-3">
-            <h2 className="flex items-center gap-2 font-serif text-3xl font-bold"><AwardIcon size={26} className="text-gold" aria-hidden="true" /> Awards</h2>
-            <Award icon={Timer} title="Fastest finder" value={wall.fastest ? `${first(wall.fastest.name)} ${num(wall.fastest.number)} · ${clock(wall.fastest.seconds)}` : "Up for grabs"} />
-            <Award icon={QrCode} title="Cards still hidden" value={plural(wall.total - wall.found, "card")} />
-            <Award icon={MessageCircle} title="Chattiest Santa" value={wall.most_clues ? `The Santa of ${num(wall.most_clues.hunter_number)} · ${plural(wall.most_clues.count, "clue")}` : "Nobody yet"} />
           </div>
         </section>
       </div>
@@ -130,10 +112,14 @@ function BigTree({ progress, gifts, done }: { progress: number; gifts: number; d
     [110, 318], [160, 330], [214, 324], [264, 330], [300, 312], [96, 372], [146, 384], [200, 378], [254, 386], [308, 372],
   ];
   const colors = ["#ff5a6e", "#ffd166", "#7ee0a8", "#8ecbff", "#fff8ec"];
-  const shown = Math.min(gifts, 24);
+  const shown = Math.min(gifts, 14);
   return (
-    <div className="relative flex w-full max-w-[520px] flex-col items-center" aria-label={`Christmas tree. ${gifts} gifts still waiting.`} role="img">
-      <svg viewBox="0 0 400 470" className="w-full max-h-[52vh]">
+    <div className="relative flex w-full flex-col items-center" aria-label={`Christmas tree. ${gifts} gifts still waiting.`} role="img">
+      <span aria-hidden="true" className="pointer-events-none absolute -right-1 bottom-16 z-10 flex flex-col items-start">
+        <span className="bubble -mb-1 ml-8 whitespace-nowrap rounded-2xl rounded-bl-sm bg-cream px-3 py-1 font-hand text-xl text-ink shadow-xl">Merry Christmas!</span>
+        <span className="sway-slow text-7xl leading-none drop-shadow-xl">⛄</span>
+      </span>
+      <svg viewBox="0 0 400 470" className="w-full max-h-[26vh]">
         <defs>
           <linearGradient id="tree" x1="0" x2="1">
             <stop offset="0" stopColor="#2f8f62" /><stop offset="0.5" stopColor="#1e6b4f" /><stop offset="1" stopColor="#174f3a" />
@@ -154,17 +140,37 @@ function BigTree({ progress, gifts, done }: { progress: number; gifts: number; d
         </g>
       </svg>
       {/* gifts still waiting under the tree */}
-      <div className="-mt-10 flex max-w-[460px] flex-wrap items-end justify-center gap-1.5">
+      <div className="-mt-7 flex max-w-[320px] flex-wrap items-end justify-center gap-1">
         {Array.from({ length: shown }, (_, i) => (
-          <Gift key={i} size={i % 3 === 0 ? 34 : 26} strokeWidth={1.6} aria-hidden="true"
+          <Gift key={i} size={i % 3 === 0 ? 26 : 20} strokeWidth={1.6} aria-hidden="true"
             className="bob drop-shadow" style={{ color: ["#ff5a6e", "#ffd166", "#8ecbff", "#fff8ec", "#7ee0a8"][i % 5], animationDelay: `${(i % 7) * 0.3}s` }} />
         ))}
         {gifts > shown && <span className="self-center text-lg font-semibold text-cream/80">+{gifts - shown}</span>}
       </div>
-      <p className="mt-2 flex items-center gap-2 text-lg text-cream/80">
+      <p className="mt-2 flex items-center gap-2 text-base text-cream/80">
         {done ? <><PartyPopper size={20} className="wiggle text-gold" aria-hidden="true" /> Every gift has found its home!</>
           : <><Gift size={20} className="text-gold" aria-hidden="true" /> {plural(gifts, "gift")} waiting under the tree</>}
       </p>
+    </div>
+  );
+}
+
+/** Santa flying over now and then, a snowman and a peeking reindeer in the corners. Decorative only. */
+function Characters() {
+  return (
+    <div aria-hidden="true">
+      <div className="sleigh flex items-center text-6xl">
+        <span className="sleigh-trail mr-2 text-2xl text-gold">✨</span>
+        <span className="sleigh-trail mr-1 text-xl text-gold" style={{ animationDelay: "0.3s" }}>✦</span>
+        <span className="relative inline-block -scale-x-100 text-7xl">🛷</span>
+        <span className="relative -ml-12 -mt-6 text-6xl">🎅</span>
+        <span className="ml-4 inline-block -scale-x-100">🦌</span>
+        <span className="ml-1 inline-block -scale-x-100">🦌</span>
+        <span className="ml-1 inline-block -scale-x-100">🦌</span>
+      </div>
+      <div className="pointer-events-none fixed -bottom-1 right-8 z-20 overflow-hidden">
+        <span className="peek block text-[6rem] leading-none drop-shadow-xl">🦌</span>
+      </div>
     </div>
   );
 }
@@ -210,42 +216,103 @@ function Spotlight({ r }: { r: Recent }) {
   );
 }
 
-function Polaroid({ r, i }: { r: Recent; i: number }) {
-  const url = checkinPhotoUrl(r.photo);
+const keyOf = (r: Recent) => `${r.number}-${r.checked_in_at}`;
+
+/** One big photo at a time, slowly zooming, with the rest as polaroids underneath. New check-ins jump to the front. */
+function PhotoWall({ recent, now }: { recent: Recent[]; now: number }) {
+  const [idx, setIdx] = useState(0);
+  const newest = recent[0] ? keyOf(recent[0]) : "";
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a new check-in takes the spotlight
+    setIdx(0);
+    if (recent.length < 2) return;
+    // Rotate through the newest eight, the ones shown as thumbnails.
+    const count = Math.min(8, recent.length);
+    const t = setInterval(() => setIdx((i) => (i + 1) % count), 6500);
+    return () => clearInterval(t);
+  }, [newest, recent.length]);
+
+  if (recent.length === 0)
+    return (
+      <section className="flex min-w-0 flex-col items-center justify-center gap-5 rounded-[2rem] border-2 border-dashed border-cream/25 p-10 text-center" aria-label="Photo wall">
+        <span className="bob flex h-28 w-28 items-center justify-center rounded-full bg-cream/10 text-gold"><Camera size={56} aria-hidden="true" /></span>
+        <h2 className="font-serif text-5xl font-bold">Photo wall</h2>
+        <p className="flex items-center gap-2 text-2xl text-cream/75"><Sparkles size={24} className="sparkle text-gold" aria-hidden="true" /> Every claimed gift gets its photo up here.</p>
+      </section>
+    );
+
+  const f = recent[Math.min(idx, recent.length - 1)];
+  const url = checkinPhotoUrl(f.photo);
+  const fresh = now - new Date(f.checked_in_at).getTime() < 3 * 60 * 1000;
   return (
-    <figure className="pop flex flex-col gap-1.5 rounded-md bg-cream p-2.5 pb-2 shadow-xl"
-      style={{ rotate: `${[-2, 1.5, -1, 2, 1, -2.5][i % 6]}deg`, animationDelay: `${i * 0.08}s`, animationFillMode: "both" }}>
-      {url ? (
-        // eslint-disable-next-line @next/next/no-img-element -- Supabase public URL
-        <img src={url} alt={`${r.name} at the tree`} className="aspect-square w-full rounded object-cover" />
-      ) : (
-        <div className="flex aspect-square w-full items-center justify-center rounded bg-pine-light text-cream"><Gift size={48} aria-hidden="true" /></div>
+    <section className="flex min-w-0 flex-col gap-5" aria-label="Photo wall">
+      <h2 className="flex items-center gap-3 font-serif text-4xl font-bold">
+        <Camera size={34} className="text-gold" aria-hidden="true" /> Photo wall
+        <span className="ml-auto rounded-full bg-cream/10 px-4 py-1 font-sans text-lg font-semibold text-cream/80">{recent.length} {recent.length === 1 ? "photo" : "photos"}</span>
+      </h2>
+
+      <figure key={keyOf(f)} className="fade-in relative mx-auto flex w-full max-w-[880px] flex-col gap-3 rounded-lg bg-cream p-4 pb-5 shadow-2xl" style={{ rotate: idx % 2 ? "0.8deg" : "-0.8deg" }}>
+        <span aria-hidden="true" className="absolute -top-3 left-1/2 h-7 w-32 -translate-x-1/2 -rotate-2 bg-cream/60 shadow" />
+        <div className="relative h-[50vh] w-full overflow-hidden rounded">
+          {url ? (
+            // eslint-disable-next-line @next/next/no-img-element -- Supabase public URL
+            <img src={url} alt={`${f.name} at the tree`} className="kenburns h-full w-full object-cover" />
+          ) : (
+            <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-pine-light text-cream">
+              <Gift size={120} strokeWidth={1.3} className="bob" aria-hidden="true" />
+              <span className="text-xl font-semibold">Claimed without a photo</span>
+            </div>
+          )}
+          {fresh && (
+            <span className="pop absolute left-4 top-4 flex items-center gap-1.5 rounded-full bg-berry px-4 py-1.5 text-lg font-bold text-white shadow-lg">
+              <Sparkles size={18} aria-hidden="true" /> Just now
+            </span>
+          )}
+        </div>
+        <figcaption className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1 px-1 text-sticky-ink">
+          <span className="font-hand text-5xl leading-none">{first(f.name)} · {num(f.number)}</span>
+          {f.seconds != null && <span className="flex items-center gap-1.5 text-xl font-semibold text-ink-soft"><Clock size={20} aria-hidden="true" /> found in {clock(f.seconds)}</span>}
+          {f.thanks && <span className="w-full font-hand text-3xl leading-tight text-berry">&ldquo;{f.thanks}&rdquo;</span>}
+        </figcaption>
+      </figure>
+
+      {recent.length > 1 && (
+        <ol className="grid grid-cols-8 gap-3" aria-label="All photos">
+          {recent.slice(0, 8).map((r, i) => {
+            const u = checkinPhotoUrl(r.photo);
+            const on = i === idx;
+            return (
+              <li key={keyOf(r)}>
+                <button type="button" onClick={() => setIdx(i)} aria-current={on ? "true" : undefined}
+                  className={`flex w-full flex-col gap-1 rounded-md bg-cream p-1.5 pb-1 shadow-lg transition-all duration-500 ${on ? "scale-105 ring-4 ring-gold" : "opacity-75 hover:opacity-100"}`}
+                  style={{ rotate: `${[-2, 1.5, -1, 2, 1, -2.5][i % 6]}deg` }}>
+                  {u ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- Supabase public URL
+                    <img src={u} alt="" className="aspect-square w-full rounded object-cover" />
+                  ) : (
+                    <span className="flex aspect-square w-full items-center justify-center rounded bg-pine-light text-cream"><Gift size={28} aria-hidden="true" /></span>
+                  )}
+                  <span className="truncate text-center font-hand text-lg leading-none text-sticky-ink">{first(r.name)} · {num(r.number)}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
       )}
-      <figcaption className="text-center font-hand text-2xl leading-none text-sticky-ink">{first(r.name)} · {num(r.number)}</figcaption>
-    </figure>
+    </section>
   );
 }
 
 function HowStep({ icon: Icon, n, children }: { icon: LucideIcon; n: number; children: React.ReactNode }) {
   return (
-    <p className="flex items-center gap-3 text-[17px] leading-snug">
-      <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-pine text-gold">
-        <Icon size={20} aria-hidden="true" />
-        <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-berry text-[11px] font-bold text-white">{n}</span>
+    <p className="flex items-center gap-2 text-[14px] leading-tight">
+      <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-pine text-gold">
+        <Icon size={17} aria-hidden="true" />
+        <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-berry text-[10px] font-bold text-white">{n}</span>
       </span>
       <span>{children}</span>
     </p>
   );
 }
 
-function Award({ icon: Icon, title, value }: { icon: LucideIcon; title: string; value: string }) {
-  return (
-    <div className="flex items-center gap-3 rounded-2xl bg-cream/5 px-4 py-3">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold/15 text-gold"><Icon size={20} aria-hidden="true" /></span>
-      <div>
-        <p className="text-xs font-bold uppercase tracking-wide text-gold">{title}</p>
-        <p className="text-lg">{value}</p>
-      </div>
-    </div>
-  );
-}

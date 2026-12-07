@@ -48,7 +48,7 @@ export function GameControls({ phase, rows, run }: { phase: string; rows: HostRo
     { icon: ScanLine, anim: "wiggle", title: "The hunt is on!", body: "Keep an eye on who's stuck and rescue them." },
     { icon: PartyPopper, anim: "wiggle", title: "That's a wrap", body: "Merry Christmas! The big screen shows the finale." },
   ];
-  const st = stage[at];
+  const st = stage[Math.max(0, at)];
   return (
     <section className="flex flex-col gap-4 rounded-2xl bg-cream p-5 text-ink shadow-xl" aria-label="Game controls">
       <div className="flex items-center gap-4">
