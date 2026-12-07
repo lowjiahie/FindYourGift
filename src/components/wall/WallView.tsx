@@ -21,13 +21,16 @@ export function WallView({ wall, now, toast }: { wall: WallData; now: number; to
   const waiting = Math.max(0, wall.total - wall.checked_in);
 
   return (
-    <main className="relative min-h-dvh overflow-hidden">
+    <main className="relative h-dvh overflow-hidden">
       <BigSnow />
-      <div className="relative z-10"><Lights /></div>
+      <div className="absolute inset-x-0 top-0 z-10"><Lights /></div>
       <Characters />
       {toast && <Spotlight r={toast} />}
 
-      <div className="relative z-10 grid min-h-[calc(100dvh-16px)] grid-cols-1 gap-8 px-8 pb-6 pt-4 lg:grid-cols-[minmax(320px,420px)_minmax(0,1fr)_minmax(280px,340px)]">
+      {/* Laid out once at 1920 x 1080, then scaled to fit any screen without scrolling. */}
+      <Stage>
+
+      <div className="relative z-10 grid h-full grid-cols-[420px_minmax(0,1fr)_340px] gap-8 overflow-hidden px-8 pb-6 pt-8">
         {/* left: title, counter, how to claim */}
         <section className="flex flex-col gap-4">
           <div className="flex items-center justify-between gap-3">
@@ -102,11 +105,31 @@ export function WallView({ wall, now, toast }: { wall: WallData; now: number; to
           </div>
         </section>
       </div>
+      </Stage>
     </main>
   );
 }
 
 const first = (name: string) => name.split(" ")[0];
+
+const W = 1920;
+const H = 1080;
+
+/** A fixed 1920 x 1080 canvas, scaled down or up to fit the window exactly. */
+function Stage({ children }: { children: React.ReactNode }) {
+  const [scale, setScale] = useState(1);
+  useEffect(() => {
+    const fit = () => setScale(Math.min(window.innerWidth / W, window.innerHeight / H));
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, []);
+  return (
+    <div className="absolute left-1/2 top-1/2" style={{ width: W, height: H, transform: `translate(-50%, -50%) scale(${scale})` }}>
+      {children}
+    </div>
+  );
+}
 
 /** A row of baubles hanging on strings, gently swinging. Decorative only. */
 function Baubles() {
@@ -183,7 +206,7 @@ function BigTree({ progress, gifts, done }: { progress: number; gifts: number; d
         <span className="bubble mb-1 mr-8 whitespace-nowrap rounded-2xl rounded-br-sm bg-cream px-3 py-1 font-hand text-xl text-ink shadow-xl">Merry Christmas!</span>
         <span className="sway-slow text-8xl leading-none drop-shadow-xl">⛄</span>
       </span>
-      <svg viewBox="0 0 400 470" className="w-full max-h-[34vh]">
+      <svg viewBox="0 0 400 470" className="max-h-[360px] w-full">
         <defs>
           <linearGradient id="tree" x1="0" x2="1">
             <stop offset="0" stopColor="#2f8f62" /><stop offset="0.5" stopColor="#1e6b4f" /><stop offset="1" stopColor="#174f3a" />
@@ -315,7 +338,7 @@ function PhotoWall({ recent, now }: { recent: Recent[]; now: number }) {
 
       <figure key={keyOf(f)} className="fade-in relative mx-auto flex w-full max-w-[880px] flex-col gap-3 rounded-lg bg-cream p-4 pb-5 shadow-2xl" style={{ rotate: idx % 2 ? "0.8deg" : "-0.8deg" }}>
         <span aria-hidden="true" className="absolute -top-3 left-1/2 h-7 w-32 -translate-x-1/2 -rotate-2 bg-cream/60 shadow" />
-        <div className="relative h-[50vh] w-full overflow-hidden rounded">
+        <div className="relative h-[520px] w-full overflow-hidden rounded">
           {url ? (
             // eslint-disable-next-line @next/next/no-img-element -- Supabase public URL
             <img src={url} alt={`${f.name} at the tree`} className="kenburns h-full w-full object-cover" />
