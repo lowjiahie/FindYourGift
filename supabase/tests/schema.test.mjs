@@ -207,17 +207,19 @@ const p2priv = (await db.query("select a.private_code from assignments a join pa
 check("finding the card reveals the private code", (await as("p2@x.com", "select my_state() s"))[0].s.hunter.private_code === p2priv);
 
 // check-in
-await expectErr("bad tree code", as("p2@x.com", "select check_in('ZZZZZZZZ', null)"));
-await expectErr("p3 cannot check in before finding", as("p3@x.com", "select check_in($1, null)", [(await as("host@x.com", "select host_checkin_code() c"))[0].c.code]));
-const code = (await as("host@x.com", "select host_checkin_code() c"))[0].c;
-check("checkin code shape", /^[0-9A-F]{8}$/.test(code.code) && code.seconds_left > 0);
+const myPriv = (await as("p2@x.com", "select my_state() s"))[0].s.hunter.private_code;
+const p3Priv = (await db.query("select a.private_code from assignments a join participants p on p.id=a.recipient_id where p.email='p3@x.com'")).rows[0].private_code;
+await expectErr("someone else's private code is refused", as("p2@x.com", "select check_in($1, null)", [p3Priv]));
+await expectErr("empty code is refused", as("p2@x.com", "select check_in('', null)"));
+await expectErr("p3 cannot check in before finding their card", as("p3@x.com", "select check_in($1, null)", [p3Priv]));
+const code = { code: myPriv };
 const ownCheckinPhoto = `${users['p2@x.com']}/photo.jpg`;
 const foreignCheckinPhoto = `${users['p3@x.com']}/photo.jpg`;
 await as("p2@x.com", "insert into storage.objects(bucket_id,name) values ('checkins',$1)", [ownCheckinPhoto]);
 await as("p3@x.com", "insert into storage.objects(bucket_id,name) values ('checkins',$1)", [foreignCheckinPhoto]);
 await expectErr("cannot use another player's checkin photo", as("p2@x.com", "select check_in($1,$2)", [code.code, foreignCheckinPhoto]));
 await expectErr("cannot use nonexistent checkin photo", as("p2@x.com", "select check_in($1,$2)", [code.code, `${users['p2@x.com']}/missing.jpg`]));
-await as("p2@x.com", "select check_in($1,$2)", [code.code.toLowerCase(), ownCheckinPhoto]);
+await as("p2@x.com", "select check_in($1,$2)", [` ${code.code.toLowerCase()} `, ownCheckinPhoto]);
 await as("p2@x.com", "select check_in($1,null)", [code.code]);
 check("checkin retry without photo preserves uploaded photo", (await db.query("select checkin_photo_path from assignments where id=$1", [s2h.hunter.thread_id])).rows[0].checkin_photo_path === ownCheckinPhoto);
 await as("p2@x.com", "select send_thanks('loved it')");

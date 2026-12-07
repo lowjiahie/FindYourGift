@@ -153,7 +153,7 @@ export default function PlayPage() {
         {tab === "home" && <HomeTab state={state} wall={wall} now={now} go={go} refresh={refresh} />}
         {tab === "gift" && <GiftTab key={state.hunter?.thread_id} state={state} now={now} go={go} refresh={refresh} initialCode={deep.t} onSeen={onSeen} />}
         {tab === "hide" && <HideTab key={drawKey} state={state} now={now} refresh={refresh} onSeen={onSeen} />}
-        {tab === "tree" && <TreeTab key={state.hunter?.thread_id} state={state} wall={wall} refresh={refresh} initialCode={deep.c} go={go} />}
+        {tab === "tree" && <TreeTab key={state.hunter?.thread_id} state={state} wall={wall} refresh={refresh} go={go} />}
       </main>
 
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 mx-auto flex h-[calc(76px+env(safe-area-inset-bottom))] max-w-md border-t border-cream/10 bg-pine-dark px-1.5 pb-[calc(8px+env(safe-area-inset-bottom))]">

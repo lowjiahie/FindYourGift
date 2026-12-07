@@ -64,7 +64,7 @@ export default function GuidePage() {
           chips={[[Lightbulb, "Hints unlock on a timer"], [MessageCircle, "Chat with your Santa"]]} />
         <Step n={9} title="Find your card, scan it" line="Your card shows your private code." art={<ScanArt />}
           chips={[[ScanLine, "Find Mine → Scan a card"], [Undo2, "Wrong card? Put it back"]]} />
-        <Step n={10} title="Claim your gift" line="Match the code, scan the big screen, snap a photo." art={<ClaimArt />}
+        <Step n={10} title="Claim your gift" line="Find the gift with your code, type it in, snap a photo." art={<ClaimArt />}
           chips={[[TreePine, "Tree tab"], [Camera, "Goes on the photo wall"]]} />
         <Step n={11} title="Say thanks" line="Your Santa stays a secret. Forever." art={<ThanksArt />}
           chips={[[PartyPopper, "Merry Christmas!"]]} />
@@ -305,8 +305,8 @@ function ClaimArt() {
         <span className="sticky-note absolute -bottom-3 -right-4 -rotate-6 px-1.5 pb-0.5 pt-2 font-mono text-xs font-bold">KSFEC</span>
       </span>
       <Phone>
-        <ScanLine size={26} className="sparkle text-gold" />
-        <span className="text-[9px] font-semibold">Scan the big screen</span>
+        <span className="text-[8px] font-bold uppercase tracking-wider text-gold">Type code</span>
+        <span className="sparkle rounded bg-cream px-1 font-mono text-[11px] font-bold text-ink">KSFEC</span>
         <Camera size={16} />
       </Phone>
     </>

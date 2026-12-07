@@ -165,6 +165,31 @@ button:not(:disabled):active {
   to { rotate: 360deg; }
 }
 
+/* ---- big screen ---- */
+.bulb {
+  animation: bulb 1.6s ease-in-out infinite alternate;
+}
+@keyframes bulb {
+  from { opacity: 1; }
+  to { opacity: 0.25; }
+}
+.star-glow {
+  animation: star-glow 2.4s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes star-glow {
+  0%, 100% { filter: drop-shadow(0 0 6px rgb(242 195 91 / 0.6)); scale: 1; }
+  50% { filter: drop-shadow(0 0 22px rgb(242 195 91 / 1)); scale: 1.08; }
+}
+.toast-in {
+  animation: toast-in 0.6s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(-40px) scale(0.8); }
+  to { opacity: 1; transform: none; }
+}
+
 /* ---- guide page motion ---- */
 .reveal {
   opacity: 0;
@@ -253,6 +278,9 @@ button:not(:disabled):active {
   .tick,
   .sparkle,
   .drop-in,
+  .bulb,
+  .star-glow,
+  .toast-in,
   .spin-slow,
   .live-dot::after {
     animation: none;

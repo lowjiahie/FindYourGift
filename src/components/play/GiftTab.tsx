@@ -130,7 +130,7 @@ function Found({ state, start, go }: { state: MyState; start: number; go: (t: Ta
   const steps = [
     { icon: TreePine, text: "Go to the Christmas tree" },
     { icon: StickyNote, text: `Find the gift marked ${hunter.private_code ?? ""}` },
-    { icon: Camera, text: "Scan the big screen, snap a photo" },
+    { icon: Camera, text: "Type the code, snap a photo" },
   ];
   return (
     <div className="flex flex-col items-center gap-5 text-center">

@@ -391,9 +391,12 @@ begin
   return 'unknown';
 end $$;
 
+-- Checking in at the tree: the hunter types the private code from the sticky note on
+-- the gift they picked up. It must be their own gift's code, and they must have found
+-- their QR card first (that is where they learn the code).
 create or replace function public.check_in(p_code text, p_photo_path text) returns void
 language plpgsql security definer set search_path = public as $$
-declare win bigint := floor(extract(epoch from now()) / 30); c text := upper(trim(coalesce(p_code, '')));
+declare c text := upper(regexp_replace(coalesce(p_code, ''), '\s', '', 'g')); a assignments;
 begin
   if (select phase from event where id = 1) <> 'hunting' then
     raise exception 'Check-in is only open during the hunt';
@@ -402,16 +405,15 @@ begin
     select 1 from storage.objects where bucket_id = 'checkins' and name = p_photo_path
       and (storage.foldername(name))[1] = auth.uid()::text
   ) then raise exception 'Upload your own check-in photo first'; end if;
-  -- The QR changes every 30 s; a scanned code stays valid for 5 minutes so there is
-  -- time to take the photo, but it cannot be reused from home later.
-  if not exists (select 1 from generate_series(0, 9) k where checkin_code_for(win - k) = c) then
-    raise exception 'That tree code has expired. Scan the one on the big screen again.';
-  end if;
+  select * into a from assignments where recipient_id = current_pid();
+  if a.id is null then raise exception 'You have no gift in this game'; end if;
+  if a.found_at is null then raise exception 'Find and scan your QR card first'; end if;
+  if c = '' then raise exception 'Type the private code from the sticky note on your gift'; end if;
+  if c <> a.private_code then raise exception 'That code doesn''t match your gift. Check the sticky note again.'; end if;
   update assignments
      set checked_in_at = coalesce(checked_in_at, now()),
          checkin_photo_path = coalesce(p_photo_path, checkin_photo_path)
-   where recipient_id = current_pid() and found_at is not null;
-  if not found then raise exception 'Find and confirm your gift first'; end if;
+   where id = a.id;
 end $$;
 
 create or replace function public.send_thanks(p_body text) returns void

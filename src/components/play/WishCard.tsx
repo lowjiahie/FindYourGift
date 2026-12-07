@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { errorText, supabase } from "@/lib/supabase";
 import { Button, Notice } from "@/components/ui";
+import { Heart, Lock } from "lucide-react";
 
 /** What I'd like to receive. Only my Secret Santa sees it, next to my number. */
 export function WishCard({ wish, open, refresh }: { wish: string | null; open: boolean; refresh: () => Promise<void> }) {
@@ -27,12 +28,16 @@ export function WishCard({ wish, open, refresh }: { wish: string | null; open: b
   const showForm = open && (editing || !wish);
 
   return (
-    <section className="flex flex-col gap-2 border-t border-cream/15 pt-4">
-      <h2 id="my-wish" className="scroll-mt-24 font-bold">My gift wish</h2>
+    <section className="flex flex-col gap-2.5 rounded-2xl bg-cream/5 p-4">
+      <h2 id="my-wish" className="flex scroll-mt-24 items-center gap-2 font-bold">
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-berry/80 text-white"><Heart size={16} className={wish ? "fill-white" : "bob"} aria-hidden="true" /></span>
+        My gift wish
+        <span className="ml-auto flex items-center gap-1 text-[12px] font-semibold text-cream/55"><Lock size={12} aria-hidden="true" /> Only your Santa</span>
+      </h2>
       {showForm ? (
         <form onSubmit={save} className="flex flex-col gap-2.5">
           <label htmlFor="wish" className="text-[13px] text-cream/70">
-            Only your Secret Santa sees this. Don&apos;t include your name. You can change it until the hunt starts.
+            Ideas, not your name. You can change it until the hunt starts.
           </label>
           <textarea id="wish" rows={3} maxLength={300} value={draft} onChange={(e) => setDraft(e.target.value)}
             placeholder="e.g. A cosy mug, dark chocolate, anything with cats"
@@ -43,7 +48,7 @@ export function WishCard({ wish, open, refresh }: { wish: string | null; open: b
         </form>
       ) : (
         <>
-          <p className="whitespace-pre-wrap break-words text-[15px] leading-snug">{wish ?? "You didn't write a wish."}</p>
+          <p className="whitespace-pre-wrap break-words font-hand text-2xl leading-tight">{wish ?? "You didn't write a wish."}</p>
           {open && (
             <button type="button" onClick={() => { setDraft(wish ?? ""); setEditing(true); }} className="min-h-11 self-start text-sm font-semibold text-gold underline">
               Edit my wish
