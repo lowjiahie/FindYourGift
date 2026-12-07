@@ -93,6 +93,9 @@ create index if not exists messages_thread_idx on public.messages (thread_id, cr
 -- A hunter only learns their private code by finding and scanning their own card.
 alter table public.assignments add column if not exists private_code text;
 create unique index if not exists assignments_private_code_idx on public.assignments (private_code);
+-- Santa checklist steps the app cannot see for itself, ticked by the Santa:
+-- 'bought' gift bought, 'labeled' private code on the gift, 'printed' QR card printed, 'at_tree' gift under the tree.
+alter table public.assignments add column if not exists tasks text[] not null default '{}';
 
 -- ---------------------------------------------------------------- helpers
 
@@ -227,6 +230,7 @@ begin
       'recipient_wish', r_wish,
       'tag_code', out_g.tag_code,
       'private_code', out_g.private_code,
+      'tasks', out_g.tasks,
       'note', out_g.note, 'hint2', out_g.hint2, 'hint3', out_g.hint3,
       'has_spot_photo', out_g.spot_photo_path is not null,
       'hidden_at', out_g.hidden_at,
@@ -322,6 +326,19 @@ begin
   select * into a from assignments where recipient_id = current_pid();
   if a.id is null or a.spot_photo_path is null or hint_level(a) < 4 then raise exception 'Not unlocked'; end if;
   return a.id;
+end $$;
+
+-- Tick or untick one of the Santa's own checklist steps.
+create or replace function public.set_task(p_key text, p_done boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if p_key not in ('bought', 'labeled', 'printed', 'at_tree') then raise exception 'Unknown step'; end if;
+  if (select phase from event where id = 1) not in ('hiding', 'hunting') then raise exception 'The checklist is closed'; end if;
+  update assignments set tasks = case
+      when p_done then (select array_agg(distinct k order by k) from unnest(tasks || p_key) k)
+      else array_remove(tasks, p_key) end
+   where santa_id = current_pid();
+  if not found then raise exception 'You have no Santa job yet'; end if;
 end $$;
 
 create or replace function public.mark_draw_seen() returns void
@@ -464,6 +481,8 @@ begin
       'is_me', lower(p.email) = me_player,
       -- their own hiding job (as Santa): none / draft / submitted (= card hidden)
       'hid_gift', out_g.hidden_at is not null,
+      'tasks', coalesce(out_g.tasks, '{}'),
+      'has_wish', p.wish is not null,
       'clues', case when out_g.id is null then null
                     when out_g.hidden_at is not null then 'submitted'
                     when coalesce(out_g.note, out_g.hint2, out_g.hint3, out_g.spot_photo_path) is not null then 'draft'
@@ -692,7 +711,7 @@ revoke all on public.assignments, public.admins, public.event_secret from anon, 
 revoke execute on all functions in schema public from public, anon;
 grant execute on function
   public.my_state(), public.join_game(), public.save_wish(text), public.save_clues(text, text, text, text, boolean),
-  public.santa_unlock_next(), public.my_hint_photo(), public.mark_draw_seen(),
+  public.santa_unlock_next(), public.my_hint_photo(), public.mark_draw_seen(), public.set_task(text, boolean),
   public.send_message(text, text), public.nudge_santa(), public.confirm_found(text),
   public.check_in(text, text), public.send_thanks(text), public.wall_data(),
   public.is_admin(), public.can_read_thread(uuid),

@@ -6,9 +6,12 @@ import type { Tab } from "@/lib/types";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui";
+import { MapPin, TreePine, Wallet } from "lucide-react";
 import { WishCard } from "./WishCard";
 import { Progress } from "./Progress";
 import { stepsDone } from "@/lib/steps";
+import { playerChecklist } from "@/lib/checklist";
+import { Checklist } from "./Checklist";
 
 export function HomeTab({ state, wall, now, go, refresh }: {
   state: MyState; wall: WallData | null; now: number; go: (t: Tab) => void; refresh: () => Promise<void>;
@@ -45,20 +48,31 @@ export function HomeTab({ state, wall, now, go, refresh }: {
         {next.cta && next.tab && <Button className="mt-2" onClick={() => go(next.tab!)}>{next.cta}</Button>}
       </section>
 
+      {phase !== "ended" && <Checklist {...playerChecklist(state)} recipient={R} go={go} refresh={refresh} />}
+
       {santa && (phase === "hiding" || me?.wish) && <WishCard wish={me?.wish ?? null} open={phase === "hiding"} refresh={refresh} />}
 
-      {(wall && phase !== "setup") || event.area || event.budget ? (
-        <dl className="divide-y divide-cream/10 border-y border-cream/15 text-sm">
-          {wall && phase !== "setup" && (
-            phase === "hiding"
-              ? <Row label="Gifts hidden" value={`${wall.hidden} of ${wall.total}`} />
-              : <Row label="Gifts claimed" value={`${wall.checked_in} of ${wall.total}`} />
+      {(event.area || event.budget) && (
+        <section className="flex flex-col gap-3 rounded-2xl border border-cream/15 p-4" aria-label="Event rules">
+          <h2 className="text-lg font-bold">Event rules</h2>
+          {event.area && (
+            <Rule icon={<MapPin size={20} />} title="Where to hide the QR cards">{event.area}</Rule>
           )}
+          {event.budget && (
+            <Rule icon={<Wallet size={20} />} title="Gift budget">{event.budget}</Rule>
+          )}
+          <Rule icon={<TreePine size={20} />} title="Where the gifts go">Under the Christmas tree, with the private code on a sticky note.</Rule>
+        </section>
+      )}
+
+      {wall && phase !== "setup" && (
+        <dl className="divide-y divide-cream/10 border-y border-cream/15 text-sm">
+          {phase === "hiding"
+            ? <Row label="QR cards hidden so far" value={`${wall.hidden} of ${wall.total}`} />
+            : <Row label="Gifts claimed so far" value={`${wall.checked_in} of ${wall.total}`} />}
           {huntStart && phase === "hunting" && <Row label="Since the hunt began" value={clock((now - huntStart) / 1000)} />}
-          {event.area && <Row label="Where gifts can be hidden" value={event.area} />}
-          {event.budget && <Row label="Gift budget" value={event.budget} />}
         </dl>
-      ) : null}
+      )}
 
       <button
         onClick={() => supabase().auth.signOut().then(() => router.replace("/login"))}
@@ -67,6 +81,18 @@ export function HomeTab({ state, wall, now, go, refresh }: {
         Not {me?.name?.split(" ")[0]}? Sign out
       </button>
     </>
+  );
+}
+
+function Rule({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
+  return (
+    <div className="flex gap-3">
+      <span aria-hidden="true" className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold/15 text-gold">{icon}</span>
+      <div className="min-w-0">
+        <p className="text-[13px] font-semibold text-gold">{title}</p>
+        <p className="whitespace-pre-wrap break-words text-[15px] leading-snug">{children}</p>
+      </div>
+    </div>
   );
 }
 

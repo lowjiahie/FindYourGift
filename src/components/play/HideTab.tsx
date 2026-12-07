@@ -190,6 +190,7 @@ function HideForm({ state, refresh, onSaved, onCancel }: { state: MyState; refre
       <section className="flex flex-col gap-2.5">
         <h2 className="text-base font-bold">3 · Photo of where you hid the card</h2>
         <p className="text-sm text-cream/80">The last hint. {R} only sees it if you or the host reveal it.</p>
+        {state.event.area && <p className="rounded-lg bg-cream/10 px-3 py-2 text-[13px]"><span className="font-semibold text-gold">Allowed area:</span> {state.event.area}</p>}
         <label className="flex min-h-[52px] cursor-pointer items-center justify-center gap-2 rounded-lg border border-cream/30 px-4 font-semibold hover:bg-cream/10">
           <Icon name="camera" size={20} />
           {photo ? `Photo ready: ${photo.name.slice(0, 24)}` : santa.has_spot_photo ? "Replace the photo" : "Take the photo"}

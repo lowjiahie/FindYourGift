@@ -18,6 +18,8 @@ export type SantaJob = {
   tag_code: string;
   /** Private code the Santa writes on a sticky note on the gift under the tree. */
   private_code: string;
+  /** Checklist steps the Santa ticked themself. */
+  tasks: string[];
   note: string | null;
   hint2: string | null;
   hint3: string | null;
@@ -78,6 +80,8 @@ export type HostRow = {
   hid_gift: boolean;
   /** Their own Santa job: clues not started, saved as a draft, or submitted (card hidden). */
   clues: "none" | "draft" | "submitted" | null;
+  tasks: string[];
+  has_wish: boolean;
   has_gift: boolean;
   gift_ready: boolean;
   level: number | null;

@@ -16,6 +16,8 @@ import type { Tab } from "@/lib/types";
 import { Check } from "lucide-react";
 import { Lights } from "@/components/Festive";
 import { stepsDone } from "@/lib/steps";
+import { playerChecklist } from "@/lib/checklist";
+import { Reminder } from "@/components/play/Reminder";
 
 const TABS: Tab[] = ["home", "gift", "hide", "tree"];
 
@@ -75,6 +77,16 @@ export default function PlayPage() {
     void supabase().rpc("mark_draw_seen");
   }, [drawKey, drawSeen, userId]);
 
+  // Pop up what's left to do: once each time the app is opened, and again when the event moves on.
+  const [remindClosed, setRemindClosed] = useState<string | null>(null);
+  const phaseNow = state?.event.phase;
+  const remindKey = userId && phaseNow ? `fyg-remind-${userId}-${phaseNow}` : null;
+  const [remindSeen, setRemindSeen] = useState<string | null>(null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- depends on sessionStorage
+    if (remindKey) setRemindSeen(sessionStorage.getItem(remindKey));
+  }, [remindKey]);
+
   // Newest chat message each thread has shown on this phone, for unread dots.
   const [seen, setSeen] = useState<Record<string, number>>({});
   useEffect(() => {
@@ -103,6 +115,13 @@ export default function PlayPage() {
     tree: !!state.hunter?.found_at && !state.hunter.checked_in_at,
   };
   const done = stepsDone(state);
+  const lists = playerChecklist(state);
+  const pending = phase === "ended" ? [] : [...lists.hunter, ...lists.santa].filter((s) => !s.done && !s.optional);
+  const showRemind = !!remindKey && remindSeen === null && remindClosed !== remindKey && !showReveal && pending.length > 0;
+  const closeRemind = () => {
+    if (remindKey) sessionStorage.setItem(remindKey, "1");
+    setRemindClosed(remindKey);
+  };
   const go = (t: Tab) => {
     setTab(t);
     window.scrollTo({ top: 0 });
@@ -155,6 +174,8 @@ export default function PlayPage() {
           </button>
         ))}
       </nav>
+
+      {showRemind && <Reminder steps={pending} phase={phase} go={go} refresh={refresh} onClose={closeRemind} />}
 
       {showReveal && state.santa && state.me?.number != null && (
         <DrawReveal me={state.me.number} santaFor={state.santa.recipient_number}

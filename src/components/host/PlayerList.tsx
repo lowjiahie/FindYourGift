@@ -4,6 +4,7 @@ import { useState } from "react";
 import { num } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
 import type { HostRow, Phase } from "@/lib/types";
+import { hostChecklist } from "@/lib/checklist";
 
 export type Run = (label: string, fn: () => PromiseLike<{ error: unknown }>, confirmText?: string) => Promise<void>;
 
@@ -95,6 +96,8 @@ function Row({ r, phase, run, onRescue }: { r: HostRow; phase: Phase; run: Run; 
   const sb = supabase();
   const clue = clueStatus(r);
   const hunt = huntStatus(r, phase);
+  const steps = hostChecklist(r).filter((s) => phase === "hiding" || s.key !== "wish");
+  const missing = steps.filter((s) => !s.done);
   const N = num(r.number);
 
   return (
@@ -113,7 +116,15 @@ function Row({ r, phase, run, onRescue }: { r: HostRow; phase: Phase; run: Run; 
         <div className="flex flex-wrap items-center gap-1.5 pl-11">
           {clue && <Chip tone={clue.tone}>{clue.text}</Chip>}
           {hunt && <Chip tone={hunt.tone}>{hunt.text}</Chip>}
+          {(phase === "hiding" || phase === "hunting") && (
+            <Chip tone={missing.length ? "mid" : "done"}>Checklist {steps.length - missing.length}/{steps.length}</Chip>
+          )}
         </div>
+      )}
+      {phase !== "setup" && phase !== "ended" && r.has_gift && missing.length > 0 && (
+        <p className="pl-11 text-xs leading-snug text-cream/70">
+          <span className="font-semibold text-[#ffc2cc]">Still to do:</span> {missing.map((s) => s.short).join(" · ")}
+        </p>
       )}
 
       <div className="flex flex-wrap gap-1.5 pl-11">

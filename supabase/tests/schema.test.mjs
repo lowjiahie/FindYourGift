@@ -123,6 +123,15 @@ cur = asg2[0].santa_id; steps = 0;
 do { cur = nx2[cur]; steps++; } while (cur !== asg2[0].santa_id && steps < 10);
 check("loop of 6 after late insert", steps === 6);
 
+// Santa checklist ticks
+await as("p2@x.com", "select set_task('bought', true)");
+await as("p2@x.com", "select set_task('bought', true)");
+await as("p2@x.com", "select set_task('at_tree', true)");
+await as("p2@x.com", "select set_task('at_tree', false)");
+check("ticks are stored once and can be undone", JSON.stringify((await as("p2@x.com", "select my_state() s"))[0].s.santa.tasks) === '["bought"]');
+check("host sees each Santa's ticks and wish", (await as("host@x.com", "select host_overview() o"))[0].o.some((r) => r.email === "p2@x.com" && r.tasks.includes("bought") && r.has_wish === true));
+await expectErr("unknown step refused", as("p2@x.com", "select set_task('hacked', true)"));
+await expectErr("stranger has no checklist", as("stranger@x.com", "select set_task('bought', true)"));
 // clues: a draft can be partial, submitting needs everything
 await as("p2@x.com", "select save_clues('half a note', null, null, null, false)");
 const ov0 = (await as("host@x.com", "select host_overview() o"))[0].o;

@@ -300,7 +300,7 @@ function Settings({ ev, onSaved, setMsg }: { ev: Ev; onSaved: () => void; setMsg
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1 text-sm">Event name<input className={input} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
         <label className="flex flex-col gap-1 text-sm">Gift budget<input className={input} value={f.budget} onChange={(e) => setF({ ...f, budget: e.target.value })} placeholder="e.g. Around RM50" /></label>
-        <label className="flex flex-col gap-1 text-sm sm:col-span-2">Where gifts can be hidden<input className={input} value={f.area} onChange={(e) => setF({ ...f, area: e.target.value })} placeholder="e.g. 3rd floor and the lobby only" /></label>
+        <label className="flex flex-col gap-1 text-sm sm:col-span-2">Where QR cards can be hidden<textarea rows={2} className={`${input} py-2`} value={f.area} onChange={(e) => setF({ ...f, area: e.target.value })} placeholder="e.g. 5th floor only, except toilets and the office workspace" /></label>
         <label className="flex flex-col gap-1 text-sm">Hint 2 unlocks after (min)<input type="number" min={1} className={input} value={f.hint2_after_min} onChange={(e) => setF({ ...f, hint2_after_min: Number(e.target.value) })} /></label>
         <label className="flex flex-col gap-1 text-sm">Hint 3 unlocks after (min)<input type="number" min={1} className={input} value={f.hint3_after_min} onChange={(e) => setF({ ...f, hint3_after_min: Number(e.target.value) })} /></label>
       </div>
