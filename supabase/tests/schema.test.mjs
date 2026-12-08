@@ -11,7 +11,7 @@ const schema = fs.readFileSync(process.argv[2] ?? new URL("../schema.sql", impor
 await db.exec(`
 create role authenticated; create role anon;
 create schema auth; create schema storage; create schema extensions;
-create table auth.users(id uuid primary key, email text);
+create table auth.users(id uuid primary key, email text, last_sign_in_at timestamptz);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true),'')::uuid $$;
 create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true),''),'{}')::jsonb $$;
 create table storage.buckets(id text primary key, name text, public boolean);
@@ -56,6 +56,16 @@ await db.query("update participants set invited_at = now() where email = 'p1@x.c
 await db.query("update participants set invite_error = 'could not send' where email = 'p2@x.com'");
 const inv = (await as("host@x.com", "select host_overview() o"))[0].o;
 check("host sees invite status per guest", inv.find((r) => r.email === "p1@x.com").invited_at && inv.find((r) => r.email === "p2@x.com").invite_error === "could not send" && inv.find((r) => r.email === "p3@x.com").invited_at === null);
+// someone who already signed in before being (re)added is linked straight away
+const backId = crypto.randomUUID();
+await db.query("insert into auth.users values ($1,'back@x.com', now())", [backId]);
+const neverId = crypto.randomUUID();
+await db.query("insert into auth.users values ($1,'never@x.com', null)", [neverId]);
+await as("host@x.com", `insert into participants(name,email) values ('Back','back@x.com'),('Never','never@x.com')`);
+const linked = (await db.query("select email, user_id from participants where email in ('back@x.com','never@x.com')")).rows;
+check("re-added guest who signed in before shows as joined", linked.find((r) => r.email === "back@x.com").user_id === backId);
+check("an account that never signed in is not treated as joined", linked.find((r) => r.email === "never@x.com").user_id === null);
+await db.query("delete from participants where email in ('back@x.com','never@x.com')");
 await expectErr("player cannot insert guests", as("p2@x.com", `insert into participants(name,email) values ('X','x@x.com')`));
 check("player sees no guest list", (await as("p2@x.com", "select * from participants")).length === 0);
 const st0 = (await as("p2@x.com", "select my_state() s"))[0].s;

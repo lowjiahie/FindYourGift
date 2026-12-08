@@ -684,6 +684,30 @@ begin
   return jsonb_build_object('code', checkin_code_for(win), 'seconds_left', 30 - floor(ep - win * 30)::int);
 end $$;
 
+-- A guest added (or re-added) after they already signed in is linked to that account
+-- straight away, so they show as joined and don't need an invitation.
+create or replace function public.link_existing_account() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.user_id is null then
+    select u.id into new.user_id from auth.users u
+     where lower(u.email) = lower(new.email) and u.last_sign_in_at is not null
+       and not exists (select 1 from participants p where p.user_id = u.id)
+     limit 1;
+    if new.user_id is not null then new.joined_at := coalesce(new.joined_at, now()); end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists participants_link_account on public.participants;
+create trigger participants_link_account before insert on public.participants
+  for each row execute function public.link_existing_account();
+
+-- Guests already on the list who have signed in before get linked now.
+update public.participants p set user_id = u.id, joined_at = coalesce(p.joined_at, now())
+  from auth.users u
+ where p.user_id is null and lower(u.email) = lower(p.email) and u.last_sign_in_at is not null
+   and not exists (select 1 from public.participants q where q.user_id = u.id);
+
 -- Games drawn before private codes existed get one now.
 update public.assignments set private_code = public.new_private_code() where private_code is null;
 
@@ -733,6 +757,7 @@ grant execute on function public.event_title() to anon, authenticated;
 -- These helpers must only run inside the functions above.
 revoke execute on function
   public.checkin_code_for(bigint), public.new_tag_code(), public.new_private_code(), public.current_pid(),
+  public.link_existing_account(),
   public.require_admin(), public.hint_level(public.assignments)
 from authenticated, anon, public;
 
