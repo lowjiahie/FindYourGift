@@ -3,12 +3,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  CheckCircle2, Dices, Flag, Gift, PartyPopper, Play, Printer, QrCode, RotateCcw, ScanLine, Search, Square, Users, type LucideIcon,
+  CheckCircle2, Dices, Download, Flag, Gift, PartyPopper, Play, Printer, QrCode, RotateCcw, ScanLine, Search, Square, Users, type LucideIcon,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import type { HostRow } from "@/lib/types";
 import { Button } from "@/components/ui";
 import { Progress } from "@/components/play/Progress";
+import { downloadFile } from "@/components/PhotoViewer";
 import type { Run } from "./PlayerList";
 
 const hostSteps = [
@@ -98,6 +99,7 @@ export function GameControls({ phase, rows, run }: { phase: string; rows: HostRo
           <Printer size={18} aria-hidden="true" /> Print all QR cards
         </Link>
       )}
+      {(phase === "hunting" || phase === "ended") && <DownloadAll />}
       {phase !== "setup" && (
         <button onClick={() => run("Game reset. Numbers, gifts and chats are cleared.", () => sb.rpc("host_reset_game"), "Reset the whole game? This deletes all numbers, sticky notes, chats and check-ins. Guests stay on the list. This cannot be undone.")}
           className="flex min-h-11 items-center gap-1.5 self-start text-sm text-ink-soft underline">
@@ -108,3 +110,54 @@ export function GameControls({ phase, rows, run }: { phase: string; rows: HostRo
   );
 }
 
+/** Every check-in and unboxing photo in one zip, named by player. */
+function DownloadAll() {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function run() {
+    setErr(null);
+    setBusy("Collecting photos…");
+    try {
+      const sb = supabase();
+      const { data, error } = await sb.rpc("host_all_photos");
+      if (error) throw error;
+      const list = [
+        ...(data.checkins as { name: string; number: number; path: string }[]).map((p) => ({ ...p, bucket: "checkins", folder: "check-ins" })),
+        ...(data.gifts as { name: string; number: number; path: string }[]).map((p) => ({ ...p, bucket: "gifts", folder: "gift-photos" })),
+      ];
+      if (!list.length) throw new Error("No photos yet.");
+      const { default: JSZip } = await import("jszip");
+      const zip = new JSZip();
+      let n = 0;
+      const missed: string[] = [];
+      for (const p of list) {
+        setBusy(`Adding photo ${++n} of ${list.length}…`);
+        const url = sb.storage.from(p.bucket).getPublicUrl(p.path).data.publicUrl;
+        try {
+          const blob = await (await fetch(url)).blob();
+          const who = `${String(p.number).padStart(2, "0")}-${p.name.replace(/[^\w-]+/g, "-")}`;
+          zip.file(`${p.folder}/${who}-${n}.jpg`, blob);
+        } catch {
+          missed.push(p.name);
+        }
+      }
+      setBusy("Making the zip…");
+      await downloadFile(await zip.generateAsync({ type: "blob" }), "christmas-photos.zip");
+      if (missed.length) setErr(`Couldn't fetch ${missed.length} photo(s): ${missed.join(", ")}`);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Download failed.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <>
+      <Button variant="line" onClick={run} disabled={!!busy}>
+        <Download size={18} aria-hidden="true" /> {busy ?? "Download all photos (.zip)"}
+      </Button>
+      {err && <p role="alert" className="text-sm font-semibold text-berry-dark">{err}</p>}
+    </>
+  );
+}

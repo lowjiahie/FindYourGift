@@ -214,6 +214,17 @@ check("hunter sees photo hint flag", s2photo.hunter.level === 4 && s2photo.hunte
 check("hunter gets photo reference for own gift", (await as("p2@x.com", "select my_hint_photo() r"))[0].r === s2photo.hunter.thread_id);
 await expectErr("other hunters' photos stay locked", as("p3@x.com", "select my_hint_photo()"));
 await expectErr("host cannot go past the photo", as("host@x.com", "select host_unlock_next($1)", [s2h.me.number]));
+// Rescue: one press opens everything up to the photo
+const p3num = (await db.query("select number from participants where email='p3@x.com'")).rows[0].number;
+check("p3 starts below the photo", (await as("p3@x.com", "select my_state() s"))[0].s.hunter.level < 4);
+await as("host@x.com", "select host_rescue_reveal($1)", [p3num]);
+const p3r = (await as("p3@x.com", "select my_state() s"))[0].s.hunter;
+check("host rescue shows the photo at once", p3r.level === 4 && p3r.has_photo_hint === true);
+await expectErr("rescue twice is refused", as("host@x.com", "select host_rescue_reveal($1)", [p3num]));
+await expectErr("host can't rescue their own gift", as("host@x.com", "select host_rescue_reveal($1)", [p1num]));
+const p4santa = (await db.query("select s.email from assignments a join participants s on s.id=a.santa_id join participants r on r.id=a.recipient_id where r.email='p4@x.com'")).rows[0].email;
+await as(p4santa, "select santa_rescue()");
+check("santa rescue shows the photo at once", (await as("p4@x.com", "select my_state() s"))[0].s.hunter.has_photo_hint === true);
 await as("host@x.com", "select host_send_hint($1,'try the kitchen')", [s2h.me.number]);
 
 // found
@@ -243,6 +254,19 @@ await as("p2@x.com", "select check_in($1,$2)", [` ${code.code.toLowerCase()} `, 
 await as("p2@x.com", "select check_in($1,null)", [code.code]);
 check("checkin retry without photo preserves uploaded photo", (await db.query("select checkin_photo_path from assignments where id=$1", [s2h.hunter.thread_id])).rows[0].checkin_photo_path === ownCheckinPhoto);
 await as("p2@x.com", "select send_thanks('loved it')");
+// gift photo wall: unboxing photos after checking in
+const giftPath = `${users['p2@x.com']}/unbox.jpg`;
+await as("p2@x.com", "insert into storage.objects(bucket_id,name) values ('gifts',$1)", [giftPath]);
+await as("p2@x.com", "select add_gift_photo($1)", [giftPath]);
+const p3gift = `${users['p3@x.com']}/unbox.jpg`;
+await as("p3@x.com", "insert into storage.objects(bucket_id,name) values ('gifts',$1)", [p3gift]);
+await expectErr("can't add gift photos before checking in", as("p3@x.com", "select add_gift_photo($1)", [p3gift]));
+await expectErr("can't add someone else's photo", as("p2@x.com", "select add_gift_photo($1)", [p3gift]));
+const gw = (await as("p3@x.com", "select wall_data() w"))[0].w;
+check("gift photo wall shows the unboxing photo", gw.gift_photos.length === 1 && gw.gift_photos[0].photo === giftPath);
+const all = (await as("host@x.com", "select host_all_photos() p"))[0].p;
+check("host can list every photo", all.checkins.length === 1 && all.gifts.length === 1 && all.gifts[0].path === giftPath);
+await expectErr("players cannot list every photo", as("p2@x.com", "select host_all_photos()"));
 const wall = (await as("p3@x.com", "select wall_data() w"))[0].w;
 check("wall shows 1 checked in", wall.checked_in === 1 && wall.recent.length === 1 && wall.recent[0].thanks === "loved it");
 check("wall has no santa names", !JSON.stringify(wall).includes("santa_id"));

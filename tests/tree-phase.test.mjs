@@ -11,6 +11,7 @@ test("ending the event closes check-in UI while preserving completed check-ins",
     "@/components/Festive": { Celebrate: "Celebrate" },
     "@/components/Scanner": { Scanner: "Scanner", codeFromScan: String },
     "./GiftTab": { PrivateCode: "PrivateCode" },
+    "@/components/PhotoViewer": { PhotoViewer: "PhotoViewer" },
     "lucide-react": new Proxy({}, { get: (_, name) => name }),
     "@/components/ui": Object.fromEntries(["Button", "Card", "Eyebrow", "Field", "Icon", "Notice"].map((name) => [name, name])),
   });

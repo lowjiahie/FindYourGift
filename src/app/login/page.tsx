@@ -80,7 +80,7 @@ export default function LoginPage() {
             <label htmlFor="email" className="text-sm font-semibold">Your email</label>
             <Field id="email" type="email" required autoComplete="email" inputMode="email" value={email}
               onChange={(e) => setEmail(e.target.value)} placeholder="the one your invite went to" />
-            <Button disabled={busy}>{busy ? "Sending…" : "Email me a code"}</Button>
+            <Button disabled={busy}>{busy ? "Sending…" : "Email me a login code"}</Button>
           </form>
         ) : (
           <form onSubmit={verify} className="flex flex-col gap-3">

@@ -6,7 +6,7 @@ import {
   ArrowLeft, Camera, Clock, Gift, Heart, Hourglass, KeyRound, Lightbulb, PartyPopper, Undo2, QrCode, Snowflake,
   Sparkles, Timer, type LucideIcon,
 } from "lucide-react";
-import { checkinPhotoUrl } from "@/lib/supabase";
+import { checkinPhotoUrl, giftPhotoUrl } from "@/lib/supabase";
 import { clock, num } from "@/lib/format";
 import type { WallData } from "@/lib/types";
 import { Celebrate, CompanyLogo, Lights } from "@/components/Festive";
@@ -76,7 +76,7 @@ export function WallView({ wall, now, toast }: { wall: WallData; now: number; to
         </section>
 
         {/* centre: the photo wall is the star of the show */}
-        <PhotoWall recent={wall.recent} now={now} />
+        <PhotoWall wall={wall} now={now} />
 
         {/* right: latest check-ins, then the tree */}
         <section className="flex flex-col gap-6">
@@ -300,48 +300,82 @@ function Spotlight({ r }: { r: Recent }) {
   );
 }
 
-const keyOf = (r: Recent) => `${r.number}-${r.checked_in_at}`;
+type Shot = { key: string; name: string; number: number; url: string | null; at: string; seconds: number | null; thanks: string | null };
+type Mode = "checkins" | "gifts";
 
-/** One big photo at a time, slowly zooming, with the rest as polaroids underneath. New check-ins jump to the front. */
-function PhotoWall({ recent, now }: { recent: Recent[]; now: number }) {
+/** The check-in wall and, once people share unboxing photos, the gift photo wall, taking turns. */
+function PhotoWall({ wall, now }: { wall: WallData; now: number }) {
+  const checkins: Shot[] = wall.recent.map((r) => ({
+    key: `c${r.number}-${r.checked_in_at}`, name: r.name, number: r.number, url: checkinPhotoUrl(r.photo),
+    at: r.checked_in_at, seconds: r.seconds, thanks: r.thanks,
+  }));
+  const gifts: Shot[] = (wall.gift_photos ?? []).map((g) => ({
+    key: `g${g.id}`, name: g.name, number: g.number, url: giftPhotoUrl(g.photo), at: g.created_at, seconds: null, thanks: null,
+  }));
+  const [mode, setMode] = useState<Mode>("checkins");
+  const hasGifts = gifts.length > 0;
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- no gift photos yet: stay on check-ins
+    if (!hasGifts) return setMode("checkins");
+    const t = setInterval(() => setMode((m) => (m === "checkins" ? "gifts" : "checkins")), 45000);
+    return () => clearInterval(t);
+  }, [hasGifts]);
+  return <Slides key={mode} mode={mode} list={mode === "gifts" ? gifts : checkins} both={hasGifts} now={now} />;
+}
+
+/** One big photo at a time, slowly zooming, with the rest as polaroids underneath. New ones jump to the front. */
+function Slides({ mode, list, both, now }: { mode: Mode; list: Shot[]; both: boolean; now: number }) {
   const [idx, setIdx] = useState(0);
-  const newest = recent[0] ? keyOf(recent[0]) : "";
+  const newest = list[0]?.key ?? "";
+  const gifts = mode === "gifts";
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- a new check-in takes the spotlight
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a new photo takes the spotlight
     setIdx(0);
-    if (recent.length < 2) return;
+    if (list.length < 2) return;
     // Rotate through the newest eight, the ones shown as thumbnails.
-    const count = Math.min(8, recent.length);
+    const count = Math.min(8, list.length);
     const t = setInterval(() => setIdx((i) => (i + 1) % count), 6500);
     return () => clearInterval(t);
-  }, [newest, recent.length]);
+  }, [newest, list.length]);
 
-  if (recent.length === 0)
+  const heading = (
+    <h2 className="flex items-center gap-3 font-serif text-4xl font-bold">
+      {gifts ? <Gift size={34} className="text-gold" aria-hidden="true" /> : <Camera size={34} className="text-gold" aria-hidden="true" />}
+      {gifts ? "Gift photo wall" : "Check-in wall"}
+      {both && (
+        <span className="flex gap-1.5 font-sans text-base font-semibold" aria-hidden="true">
+          <span className={`rounded-full px-3 py-1 ${!gifts ? "bg-gold text-[#1b140a]" : "bg-cream/10 text-cream/60"}`}>At the tree</span>
+          <span className={`rounded-full px-3 py-1 ${gifts ? "bg-gold text-[#1b140a]" : "bg-cream/10 text-cream/60"}`}>Unboxed</span>
+        </span>
+      )}
+      <span className="ml-auto rounded-full bg-cream/10 px-4 py-1 font-sans text-lg font-semibold text-cream/80">{list.length} {list.length === 1 ? "photo" : "photos"}</span>
+    </h2>
+  );
+
+  if (list.length === 0)
     return (
-      <section className="flex min-w-0 flex-col items-center justify-center gap-5 rounded-[2rem] border-2 border-dashed border-cream/25 p-10 text-center" aria-label="Photo wall">
-        <span className="bob flex h-28 w-28 items-center justify-center rounded-full bg-cream/10 text-gold"><Camera size={56} aria-hidden="true" /></span>
-        <h2 className="font-serif text-5xl font-bold">Photo wall</h2>
-        <p className="flex items-center gap-2 text-2xl text-cream/75"><Sparkles size={24} className="sparkle text-gold" aria-hidden="true" /> Every claimed gift gets its photo up here.</p>
+      <section className="flex min-w-0 flex-col gap-5" aria-label="Photo wall">
+        {heading}
+        <div className="flex flex-1 flex-col items-center justify-center gap-5 rounded-[2rem] border-2 border-dashed border-cream/25 p-10 text-center">
+          <span className="bob flex h-28 w-28 items-center justify-center rounded-full bg-cream/10 text-gold"><Camera size={56} aria-hidden="true" /></span>
+          <p className="flex items-center gap-2 text-2xl text-cream/75"><Sparkles size={24} className="sparkle text-gold" aria-hidden="true" /> Every claimed gift gets its photo up here.</p>
+        </div>
       </section>
     );
 
-  const f = recent[Math.min(idx, recent.length - 1)];
-  const url = checkinPhotoUrl(f.photo);
-  const fresh = now - new Date(f.checked_in_at).getTime() < 3 * 60 * 1000;
+  const f = list[Math.min(idx, list.length - 1)];
+  const fresh = now - new Date(f.at).getTime() < 3 * 60 * 1000;
   return (
     <section className="flex min-w-0 flex-col gap-5" aria-label="Photo wall">
-      <h2 className="flex items-center gap-3 font-serif text-4xl font-bold">
-        <Camera size={34} className="text-gold" aria-hidden="true" /> Photo wall
-        <span className="ml-auto rounded-full bg-cream/10 px-4 py-1 font-sans text-lg font-semibold text-cream/80">{recent.length} {recent.length === 1 ? "photo" : "photos"}</span>
-      </h2>
+      {heading}
 
-      <figure key={keyOf(f)} className="fade-in relative mx-auto flex w-full max-w-[880px] flex-col gap-3 rounded-lg bg-cream p-4 pb-5 shadow-2xl" style={{ rotate: idx % 2 ? "0.8deg" : "-0.8deg" }}>
+      <figure key={f.key} className="fade-in relative mx-auto flex w-full max-w-[880px] flex-col gap-3 rounded-lg bg-cream p-4 pb-5 shadow-2xl" style={{ rotate: idx % 2 ? "0.8deg" : "-0.8deg" }}>
         <span aria-hidden="true" className="absolute -top-3 left-1/2 h-7 w-32 -translate-x-1/2 -rotate-2 bg-cream/60 shadow" />
         <div className="relative h-[520px] w-full overflow-hidden rounded">
-          {url ? (
+          {f.url ? (
             // eslint-disable-next-line @next/next/no-img-element -- Supabase public URL
-            <img src={url} alt={`${f.name} at the tree`} className="kenburns h-full w-full object-cover" />
+            <img src={f.url} alt={gifts ? `${f.name} unboxing their gift` : `${f.name} at the tree`} className="kenburns h-full w-full object-cover" />
           ) : (
             <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-pine-light text-cream">
               <Gift size={120} strokeWidth={1.3} className="bob" aria-hidden="true" />
@@ -356,24 +390,24 @@ function PhotoWall({ recent, now }: { recent: Recent[]; now: number }) {
         </div>
         <figcaption className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1 px-1 text-sticky-ink">
           <span className="font-hand text-5xl leading-none">{first(f.name)} · {num(f.number)}</span>
+          {gifts && <span className="flex items-center gap-1.5 text-xl font-semibold text-ink-soft"><Gift size={20} aria-hidden="true" /> unboxed!</span>}
           {f.seconds != null && <span className="flex items-center gap-1.5 text-xl font-semibold text-ink-soft"><Clock size={20} aria-hidden="true" /> found in {clock(f.seconds)}</span>}
           {f.thanks && <span className="w-full font-hand text-3xl leading-tight text-berry">&ldquo;{f.thanks}&rdquo;</span>}
         </figcaption>
       </figure>
 
-      {recent.length > 1 && (
+      {list.length > 1 && (
         <ol className="grid grid-cols-8 gap-3" aria-label="All photos">
-          {recent.slice(0, 8).map((r, i) => {
-            const u = checkinPhotoUrl(r.photo);
+          {list.slice(0, 8).map((r, i) => {
             const on = i === idx;
             return (
-              <li key={keyOf(r)}>
+              <li key={r.key}>
                 <button type="button" onClick={() => setIdx(i)} aria-current={on ? "true" : undefined}
                   className={`flex w-full flex-col gap-1 rounded-md bg-cream p-1.5 pb-1 shadow-lg transition-all duration-500 ${on ? "scale-105 ring-4 ring-gold" : "opacity-75 hover:opacity-100"}`}
                   style={{ rotate: `${[-2, 1.5, -1, 2, 1, -2.5][i % 6]}deg` }}>
-                  {u ? (
+                  {r.url ? (
                     // eslint-disable-next-line @next/next/no-img-element -- Supabase public URL
-                    <img src={u} alt="" className="aspect-square w-full rounded object-cover" />
+                    <img src={r.url} alt="" className="aspect-square w-full rounded object-cover" />
                   ) : (
                     <span className="flex aspect-square w-full items-center justify-center rounded bg-pine-light text-cream"><Gift size={28} aria-hidden="true" /></span>
                   )}

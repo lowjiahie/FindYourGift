@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  ArrowRight, BookOpen, CheckCircle2, Clock, Gift, Hourglass, LogOut, MapPin, PartyPopper, QrCode, ScanLine, Sparkles,
+  ArrowRight, Ban, BookOpen, Camera, CheckCircle2, Clock, Gift, Hourglass, LogOut, MapPin, PartyPopper, QrCode, ScanLine, Sparkles,
   TreePine, Wallet, type LucideIcon,
 } from "lucide-react";
 import { clock, num, phaseLabel } from "@/lib/format";
@@ -94,10 +94,14 @@ export function HomeTab({ state, wall, now, go, refresh }: {
 
       {santa && (phase === "hiding" || me?.wish) && <WishCard wish={me?.wish ?? null} open={phase === "hiding"} refresh={refresh} />}
 
-      {(event.area || event.budget) && (
+      {phase !== "setup" && (
         <section className="flex flex-col gap-3 rounded-2xl border border-cream/15 p-4" aria-label="Event rules">
           <h2 className="text-lg font-bold">Event rules</h2>
-          {event.area && <Rule icon={MapPin} title="Where to hide the QR cards">{event.area}</Rule>}
+          {event.area && <Rule icon={MapPin} title="Where to hide the public QR code">{event.area}</Rule>}
+          <Rule icon={Camera} title="Photo of the hiding spot">
+            Take a photo of where you hid the public QR code and upload it on the website{event.hide_by ? ` by ${event.hide_by}` : ""}.
+          </Rule>
+          <Rule icon={Ban} title="Hands off">Do not move other people&apos;s QR codes. Found one that isn&apos;t yours? Put it back.</Rule>
           {event.budget && <Rule icon={Wallet} title="Gift budget">{event.budget}</Rule>}
           <Rule icon={TreePine} title="Where the gifts go">Under the tree, private code on a sticky note.</Rule>
         </section>

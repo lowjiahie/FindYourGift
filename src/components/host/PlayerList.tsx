@@ -128,7 +128,10 @@ function Row({ r, phase, run, onRescue }: { r: HostRow; phase: Phase; run: Run; 
       )}
 
       <div className="flex flex-wrap gap-1.5 pl-11">
-        {r.has_gift && r.number != null && phase !== "setup" && !r.is_me && <Action onClick={() => onRescue(r.number!)}>Rescue</Action>}
+        {r.has_gift && r.number != null && phase === "hunting" && !r.is_me && !r.found_at && (r.level ?? 1) < 4 && (
+          <Action onClick={() => run(`Rescued ${N}: they can now see the photo of the hiding spot.`, () => sb.rpc("host_rescue_reveal", { p_number: r.number }), `Rescue ${N}? They'll see the photo of where their public QR code is hidden, right now.`)}>Rescue</Action>
+        )}
+        {r.has_gift && r.number != null && phase !== "setup" && !r.is_me && <Action onClick={() => onRescue(r.number!)}>Clues</Action>}
         {r.has_gift && r.number != null && phase === "hunting" && !r.found_at && (
           <Action onClick={() => run(`Marked ${N} as found`, () => sb.rpc("host_mark", { p_number: r.number, p_what: "found" }), `Mark ${N} as having found their public QR code? They will see their private code.`)}>Mark found</Action>
         )}

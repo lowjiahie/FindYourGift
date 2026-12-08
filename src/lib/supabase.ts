@@ -28,3 +28,8 @@ export function checkinPhotoUrl(path: string | null | undefined): string | null 
   if (!path) return null;
   return supabase().storage.from("checkins").getPublicUrl(path).data.publicUrl;
 }
+
+export function giftPhotoUrl(path: string | null | undefined): string | null {
+  if (!path) return null;
+  return supabase().storage.from("gifts").getPublicUrl(path).data.publicUrl;
+}

@@ -161,10 +161,10 @@ function ConfirmDialog({ text, onYes, onNo }: { text: string; onYes: () => void;
 }
 
 function Settings({ ev, onSaved, setMsg }: { ev: Ev; onSaved: () => void; setMsg: (m: { tone: "ok" | "error"; text: string }) => void }) {
-  const [f, setF] = useState({ name: ev.name, area: ev.area ?? "", budget: ev.budget ?? "", hint2_after_min: ev.hint2_after_min ?? 15, hint3_after_min: ev.hint3_after_min ?? 30 });
+  const [f, setF] = useState({ name: ev.name, area: ev.area ?? "", budget: ev.budget ?? "", hint2_after_min: ev.hint2_after_min ?? 15, hint3_after_min: ev.hint3_after_min ?? 30, hide_by: ev.hide_by ?? "" });
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    const { error } = await supabase().from("event").update({ ...f, area: f.area || null, budget: f.budget || null, updated_at: new Date().toISOString() }).eq("id", 1);
+    const { error } = await supabase().from("event").update({ ...f, area: f.area || null, budget: f.budget || null, hide_by: f.hide_by || null, updated_at: new Date().toISOString() }).eq("id", 1);
     if (error) setMsg({ tone: "error", text: errorText(error) });
     else {
       setMsg({ tone: "ok", text: "Settings saved." });
@@ -178,7 +178,8 @@ function Settings({ ev, onSaved, setMsg }: { ev: Ev; onSaved: () => void; setMsg
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1 text-sm">Event name<input className={input} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
         <label className="flex flex-col gap-1 text-sm">Gift budget<input className={input} value={f.budget} onChange={(e) => setF({ ...f, budget: e.target.value })} placeholder="e.g. Around RM50" /></label>
-        <label className="flex flex-col gap-1 text-sm sm:col-span-2">Where QR cards can be hidden<textarea rows={2} className={`${input} py-2`} value={f.area} onChange={(e) => setF({ ...f, area: e.target.value })} placeholder="e.g. 5th floor only, except toilets and the office workspace" /></label>
+        <label className="flex flex-col gap-1 text-sm sm:col-span-2">Where public QR codes can be hidden<textarea rows={2} className={`${input} py-2`} value={f.area} onChange={(e) => setF({ ...f, area: e.target.value })} placeholder="e.g. 5th floor only, except toilets and the office workspace" /></label>
+        <label className="flex flex-col gap-1 text-sm sm:col-span-2">Upload the hiding-spot photo by<input className={input} value={f.hide_by} onChange={(e) => setF({ ...f, hide_by: e.target.value })} placeholder="e.g. 22/12/2026" /></label>
         <label className="flex flex-col gap-1 text-sm">Hint 2 unlocks after (min)<input type="number" min={1} className={input} value={f.hint2_after_min} onChange={(e) => setF({ ...f, hint2_after_min: Number(e.target.value) })} /></label>
         <label className="flex flex-col gap-1 text-sm">Hint 3 unlocks after (min)<input type="number" min={1} className={input} value={f.hint3_after_min} onChange={(e) => setF({ ...f, hint3_after_min: Number(e.target.value) })} /></label>
       </div>

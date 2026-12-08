@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  Camera, Check, Clock, EyeOff, Gift, Heart, Hourglass, ImageIcon, Lightbulb, MapPin, MessageCircle, Pencil, Printer,
+  Camera, Check, Clock, EyeOff, Gift, Heart, Hourglass, ImageIcon, LifeBuoy, Lightbulb, MapPin, MessageCircle, Pencil, Printer,
   QrCode, Send, Sparkles, StickyNote, TreePine,
 } from "lucide-react";
 import { clock, num } from "@/lib/format";
@@ -159,17 +159,21 @@ function HunterCard({ state, now, refresh }: { state: MyState; now: number; refr
 function UnlockNext({ level, refresh }: { level: number; refresh: () => Promise<void> }) {
   const [msg, setMsg] = useState<string | null>(null);
   if (level >= 4) return <p className="flex items-center justify-center gap-1.5 text-sm text-gold"><Sparkles size={16} aria-hidden="true" /> Everything is open to them</p>;
-  async function unlock() {
-    const { error } = await supabase().rpc("santa_unlock_next");
+  async function call(fn: "santa_rescue" | "santa_unlock_next") {
+    const { error } = await supabase().rpc(fn);
     setMsg(error ? errorText(error) : null);
     await refresh();
   }
   return (
     <>
-      <Button variant="gold" onClick={unlock}>
-        {level === 3 ? <Camera size={18} aria-hidden="true" /> : <Lightbulb size={18} aria-hidden="true" />}
-        {level === 3 ? "Show them the photo" : `Give hint ${level + 1} now`}
+      <Button onClick={() => call("santa_rescue")}>
+        <LifeBuoy size={18} aria-hidden="true" /> Rescue: show them the photo now
       </Button>
+      {level < 3 && (
+        <Button variant="ghost" onClick={() => call("santa_unlock_next")}>
+          <Lightbulb size={18} aria-hidden="true" /> Just give hint {level + 1}
+        </Button>
+      )}
       {msg && <Notice tone="error">{msg}</Notice>}
     </>
   );
@@ -286,6 +290,7 @@ function HideForm({ state, refresh, onSaved, onCancel }: { state: MyState; refre
         <SectionTitle icon={Camera} done={hasPhoto}>Photo of the hiding spot</SectionTitle>
         <p className="-mt-1 flex items-center gap-1.5 text-[13px] text-cream/70"><Lightbulb size={14} className="text-gold" aria-hidden="true" /> The last hint. {R} only sees it if you or the host reveal it.</p>
         {state.event.area && <p className="flex items-start gap-2 rounded-xl bg-cream/10 px-3 py-2 text-[13px]"><MapPin size={16} className="mt-0.5 shrink-0 text-gold" aria-hidden="true" /> {state.event.area}</p>}
+        {state.event.hide_by && <p className="flex items-start gap-2 rounded-xl bg-berry/20 px-3 py-2 text-[13px] font-semibold"><Clock size={16} className="mt-0.5 shrink-0 text-gold" aria-hidden="true" /> Upload the photo by {state.event.hide_by}</p>}
         <label className="relative flex min-h-[120px] cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border-2 border-dashed border-cream/30 px-4 py-5 font-semibold hover:bg-cream/5">
           {preview ? (
             // eslint-disable-next-line @next/next/no-img-element -- local preview blob

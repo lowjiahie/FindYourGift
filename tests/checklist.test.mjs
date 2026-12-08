@@ -14,7 +14,7 @@ test("before the hunt: the Santa job, with what the app knows and what was ticke
   assert.deepEqual(keys(s), ["wish", "labeled", "printed", "clues", "hidden", "at_tree"]);
   assert.ok(s.find((x) => x.key === "labeled").label.includes("K7Q2M"), "shows the private code to write down");
   assert.equal(s.find((x) => x.key === "wish").target, "wish", "Go jumps straight to the wish box");
-  assert.match(s.find((x) => x.key === "printed").label, /Collect the QR card marked #03 from the host/);
+  assert.match(s.find((x) => x.key === "printed").label, /Collect the public QR code marked #03 and a sticker from the host/);
 });
 
 test("during the hunt the wish is gone and the hunt steps appear", () => {

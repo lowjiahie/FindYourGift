@@ -28,7 +28,7 @@ function santaSteps(o: {
     { key: "wish", short: "Wish", label: "Write your own wish for your Santa", done: o.hasWish, tab: "home", target: "wish" },
     { key: "bought", short: "Bought", label: `Buy a gift for ${R}`, done: t("bought"), manual: "bought" },
     { key: "labeled", short: "Code on gift", label: `Write your private code${o.privateCode ? ` ${o.privateCode}` : ""} on a sticky note and stick it on the gift`, done: t("labeled"), manual: "labeled" },
-    { key: "printed", short: "Card collected", label: `Collect the QR card marked ${R} from the host`, done: t("printed"), manual: "printed" },
+    { key: "printed", short: "QR collected", label: `Collect the public QR code marked ${R} and a sticker from the host`, done: t("printed"), manual: "printed" },
     { key: "clues", short: "Clues", label: "Write your clues: the riddle note and 2 hints", done: o.cluesWritten, tab: "hide" },
     { key: "hidden", short: "Card hidden", label: "Hide the QR card, take a photo of the spot and submit", done: o.submitted, tab: "hide" },
     { key: "at_tree", short: "Gift at tree", label: "Put the gift under the Christmas tree", done: t("at_tree"), manual: "at_tree" },

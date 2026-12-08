@@ -44,17 +44,17 @@ export default function GuidePage() {
           chips={[[Dices, "You are #02"], [Gift, "You buy for #05"]]} />
         <Step n={2} title="Write your wish" line="Your Santa reads it, nobody else." art={<WishArt />}
           chips={[[Heart, "Ideas, not your name"], [Clock, "Editable until the hunt"]]} />
-        <Step n={3} title="Buy the gift and label it" line="Your private code goes on a sticky note on the gift." art={<GiftArt />}
+        <Step n={3} title="Collect your public QR code and a sticker" line="Pick up the public QR code marked with the number you buy for, plus a sticker to write your private code on." art={<CardArt />}
+          chips={[[QrCode, "Printed by the host"], [StickyNote, "Sticker for the private code"]]} />
+        <Step n={4} title="Buy the gift and label it" line="Write your private code on the sticker and stick it on the gift." art={<GiftArt />}
           chips={[[Wallet, "Stay in budget"], [StickyNote, "Code on the gift"]]} />
-        <Step n={4} title="Collect the QR card" line="Pick up the card marked with the number you buy for." art={<CardArt />}
-          chips={[[QrCode, "Printed by the host"]]} />
       </Chapter>
 
       <Chapter id="day" n={2} title="The day before" when="Hide the card, drop off the gift">
-        <Step n={5} title="Gift under the tree" line="It waits there until its owner claims it." art={<TreeArt />}
-          chips={[[TreePine, "Sticky note facing out"]]} />
-        <Step n={6} title="Hide the card, write clues" line="Riddle + 2 hints + a photo of the spot. Then Submit." art={<ClueArt />}
-          chips={[[MapPin, "Allowed area only"], [Camera, "Photo is the last hint"]]} />
+        <Step n={5} title="Place your gift under the tree (5th floor)" line="It waits there until its owner claims it." art={<TreeArt />}
+          chips={[[TreePine, "Sticker facing out"]]} />
+        <Step n={6} title="Hide the public QR code" line="Then write a riddle + 2 hints and upload a photo of the spot. Submit." art={<ClueArt />}
+          chips={[[MapPin, "Allowed area only"], [Camera, "Photo is the last hint"], [Undo2, "Don't move others' QR codes"]]} />
         <Step n={7} title="Tick your checklist" line="The app reminds you what's left." art={<ChecklistArt />}
           chips={[[BellRing, "Pop-up reminders"]]} />
       </Chapter>
@@ -65,9 +65,11 @@ export default function GuidePage() {
         <Step n={9} title="Find the public QR code" line="Scan it in the app and get your private code." art={<ScanArt />}
           chips={[[ScanLine, "Find Mine → Scan"], [Undo2, "Not yours? Put it back"]]} />
         <Step n={10} title="Claim your gift" line="Find the gift with that private code at the tree. Type the private code in + snap a photo." art={<ClaimArt />}
-          chips={[[TreePine, "Tree tab"], [Camera, "Goes on the photo wall"]]} />
+          chips={[[TreePine, "Tree tab"], [Camera, "Goes on the check-in wall"]]} />
         <Step n={11} title="Say thanks" line="Your Santa stays a secret. Forever." art={<ThanksArt />}
-          chips={[[PartyPopper, "Merry Christmas!"]]} />
+          chips={[[Heart, "Anonymous thank-you"]]} />
+        <Step n={12} title="Unbox it and share" line="Open your gift and snap a few photos in the Tree tab. They show up on the gift photo wall." art={<UnboxArt />}
+          chips={[[Camera, "Up to 10 photos"], [PartyPopper, "Merry Christmas!"]]} />
       </Chapter>
 
       <Reveal>
@@ -309,6 +311,26 @@ function ClaimArt() {
         <span className="sparkle rounded bg-cream px-1 font-mono text-[11px] font-bold text-ink">KSFEC</span>
         <Camera size={16} />
       </Phone>
+    </>
+  );
+}
+
+function UnboxArt() {
+  return (
+    <>
+      <span className="relative">
+        <Gift size={70} strokeWidth={1.4} className="wiggle text-berry" />
+        <Sparkles size={20} className="sparkle absolute -right-4 -top-2 text-gold" />
+        <Sparkles size={14} className="sparkle absolute -left-3 top-3 text-gold" style={{ animationDelay: "0.5s" }} />
+      </span>
+      <span className="flex gap-1.5">
+        {[0, 1, 2].map((i) => (
+          <span key={i} className="appear flex h-16 w-14 flex-col gap-0.5 rounded bg-white p-1 shadow" style={{ animationDelay: `${i * 0.4}s`, rotate: `${[-4, 3, -2][i]}deg` }}>
+            <span className="flex flex-1 items-center justify-center rounded-sm bg-pine-light text-cream"><Camera size={16} /></span>
+            <span className="h-1.5 rounded bg-ink/15" />
+          </span>
+        ))}
+      </span>
     </>
   );
 }

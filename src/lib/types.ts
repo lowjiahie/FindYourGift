@@ -8,6 +8,8 @@ export type EventInfo = {
   hunt_started_at?: string | null;
   hint2_after_min?: number;
   hint3_after_min?: number;
+  /** When hiding-spot photos must be uploaded, e.g. "22/12/2026". */
+  hide_by?: string | null;
 };
 
 export type SantaJob = {
@@ -68,6 +70,8 @@ export type WallData = {
   recent: { name: string; number: number; checked_in_at: string; photo: string | null; thanks: string | null; seconds: number | null }[];
   fastest: { name: string; number: number; seconds: number } | null;
   most_clues: { hunter_number: number; count: number } | null;
+  /** Unboxing photos, newest first. */
+  gift_photos?: { id: number; name: string; number: number; photo: string; created_at: string }[];
 };
 
 export type HostRow = {

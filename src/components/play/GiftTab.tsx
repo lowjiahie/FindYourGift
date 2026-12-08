@@ -84,7 +84,20 @@ export function GiftTab({ state, now, go, refresh, initialCode, onSeen }: {
       {justFound && <Celebrate />}
 
       {hunter.found_at ? (
-        <Found state={state} start={start} go={go} />
+        <>
+          <Found state={state} start={start} go={go} />
+          {/* The clues you unlocked stay here after finding the QR code. */}
+          <details className="group rounded-2xl" open={hunter.level > 1 || hunter.has_photo_hint}>
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-semibold text-cream/80">
+              <StickyNote size={16} className="text-gold" aria-hidden="true" /> Your riddle and hints
+              <span className="ml-auto text-xs text-cream/50 group-open:hidden">Show</span>
+            </summary>
+            <div className="mt-2 flex flex-col gap-3">
+              <div className="sticky-note -rotate-1 px-5 pb-4 pt-5"><p className="font-hand text-2xl leading-tight">{hunter.note}</p></div>
+              <Hints state={state} elapsed={elapsed} />
+            </div>
+          </details>
+        </>
       ) : (
         <>
           <div className="sticky-note pop mx-1 -rotate-2 px-5 pb-5 pt-6">

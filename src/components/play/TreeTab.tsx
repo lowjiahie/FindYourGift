@@ -4,7 +4,8 @@ import { useState } from "react";
 import { ArrowRight, Camera, Check, Gift, Heart, KeyRound, Lock, QrCode, ScanLine, Send, Sparkles, StickyNote, TreePine } from "lucide-react";
 import { num } from "@/lib/format";
 import { compressImage } from "@/lib/image";
-import { checkinPhotoUrl, errorText, supabase } from "@/lib/supabase";
+import { checkinPhotoUrl, errorText, giftPhotoUrl, supabase } from "@/lib/supabase";
+import { PhotoViewer } from "@/components/PhotoViewer";
 import { Celebrate } from "@/components/Festive";
 import { PrivateCode } from "./GiftTab";
 import type { MyState, Tab, WallData } from "@/lib/types";
@@ -22,7 +23,7 @@ export function TreeTab({ state, wall, refresh, go }: {
       <p className="flex items-center justify-center gap-2 rounded-full bg-cream/10 px-4 py-2 text-sm font-semibold">
         <Lock size={16} aria-hidden="true" /> Check-in is closed. Ask the host if you need help.
       </p>
-      <PhotoGrid wall={wall} />
+      <PhotoGrid wall={wall} me={state.me?.number ?? null} eventName={state.event.name} />
     </>
   );
   if (hunter?.found_at) return <CheckIn refresh={refresh} myNumber={me?.number ?? null} privateCode={hunter.private_code} />;
@@ -62,7 +63,7 @@ export function TreeTab({ state, wall, refresh, go }: {
           <div className="h-full rounded-full bg-gold transition-all duration-700" style={{ width: total ? `${(claimed / total) * 100}%` : "0%" }} />
         </div>
       </div>
-      <PhotoGrid wall={wall} />
+      <PhotoGrid wall={wall} me={state.me?.number ?? null} eventName={state.event.name} />
     </>
   );
 }
@@ -233,36 +234,106 @@ function Done({ state, wall, refresh, go }: { state: MyState; wall: WallData | n
       {state.santa && !state.santa.checked_in_at && (
         <Button variant="ghost" onClick={() => go("hide")}>Check on Hunter {num(state.santa.recipient_number)} <ArrowRight size={18} aria-hidden="true" /></Button>
       )}
-      <PhotoGrid wall={wall} />
+      <UnboxPhotos wall={wall} me={state.me?.number ?? null} refresh={refresh} />
+      <PhotoGrid wall={wall} me={state.me?.number ?? null} eventName={state.event.name} />
     </>
   );
 }
 
-/** Polaroid-style wall of check-ins. */
-function PhotoGrid({ wall }: { wall: WallData | null }) {
-  if (!wall) return null;
-  if (wall.recent.length === 0)
-    return <p className="flex items-center justify-center gap-2 text-center text-sm text-cream/70"><Camera size={16} aria-hidden="true" /> Check-in photos will pop up here.</p>;
+type WallItem = { key: string; name: string; number: number; url: string | null };
+
+/** Polaroid wall: tap a photo to see it big, download it, or dress up your own. */
+function Polaroids({ title, icon: Icon, items, empty, me, eventName }: {
+  title: string; icon: typeof Camera; items: WallItem[]; empty: string; me: number | null; eventName: string;
+}) {
+  const [open, setOpen] = useState<WallItem | null>(null);
   return (
-    <section className="flex flex-col gap-3" aria-label="Photo wall">
-      <h2 className="flex items-center gap-2 font-bold"><Camera size={18} className="text-gold" aria-hidden="true" /> Photo wall</h2>
-      <div className="grid grid-cols-3 gap-2.5">
-        {wall.recent.map((r, i) => {
-          const url = checkinPhotoUrl(r.photo);
-          return (
-            <figure key={r.number} className="pop flex flex-col gap-1 rounded-md bg-cream p-1.5 pb-1 text-center text-sticky-ink shadow-lg"
+    <section className="flex flex-col gap-3" aria-label={title}>
+      <h2 className="flex items-center gap-2 font-bold"><Icon size={18} className="text-gold" aria-hidden="true" /> {title}</h2>
+      {items.length === 0 ? (
+        <p className="flex items-center gap-2 text-sm text-cream/70"><Camera size={16} aria-hidden="true" /> {empty}</p>
+      ) : (
+        <div className="grid grid-cols-3 gap-2.5">
+          {items.map((r, i) => (
+            <button key={r.key} type="button" disabled={!r.url} onClick={() => setOpen(r)} aria-label={`Open ${r.name}'s photo`}
+              className="pop flex flex-col gap-1 rounded-md bg-cream p-1.5 pb-1 text-center text-sticky-ink shadow-lg"
               style={{ rotate: `${[-3, 2, -1.5, 2.5, -2, 1][i % 6]}deg`, animationDelay: `${i * 0.06}s`, animationFillMode: "both" }}>
-              {url ? (
+              {r.url ? (
                 // eslint-disable-next-line @next/next/no-img-element -- Supabase public URL
-                <img src={url} alt={`${r.name} at the tree`} className="aspect-square w-full rounded object-cover" />
+                <img src={r.url} alt="" className="aspect-square w-full rounded object-cover" />
               ) : (
-                <div className="flex aspect-square w-full items-center justify-center rounded bg-pine-light text-cream"><Gift size={30} aria-hidden="true" /></div>
+                <span className="flex aspect-square w-full items-center justify-center rounded bg-pine-light text-cream"><Gift size={30} aria-hidden="true" /></span>
               )}
-              <figcaption className="font-hand text-lg leading-none">{r.name.split(" ")[0]} · {num(r.number)}</figcaption>
-            </figure>
-          );
-        })}
-      </div>
+              <span className="font-hand text-lg leading-none">{r.name.split(" ")[0]} · {num(r.number)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {open?.url && (
+        <PhotoViewer url={open.url} label={`${open.name}'s photo`} mine={open.number === me} eventName={eventName}
+          name={`${open.name.split(" ")[0]} · ${num(open.number)}`} onClose={() => setOpen(null)} />
+      )}
+    </section>
+  );
+}
+
+/** The check-in wall and the unboxing (gift) wall, kept apart. */
+function PhotoGrid({ wall, me, eventName }: { wall: WallData | null; me: number | null; eventName: string }) {
+  if (!wall) return null;
+  const checkins: WallItem[] = wall.recent.map((r) => ({ key: `c${r.number}`, name: r.name, number: r.number, url: checkinPhotoUrl(r.photo) }));
+  const gifts: WallItem[] = (wall.gift_photos ?? []).map((g) => ({ key: `g${g.id}`, name: g.name, number: g.number, url: giftPhotoUrl(g.photo) }));
+  return (
+    <>
+      <Polaroids title="Check-in wall" icon={TreePine} items={checkins} empty="Check-in photos will pop up here." me={me} eventName={eventName} />
+      <Polaroids title="Gift photo wall" icon={Gift} items={gifts} empty="Unboxing photos will pop up here." me={me} eventName={eventName} />
+    </>
+  );
+}
+
+/** After checking in: add unboxing photos to the gift photo wall. */
+function UnboxPhotos({ wall, me, refresh }: { wall: WallData | null; me: number | null; refresh: () => Promise<void> }) {
+  const [busy, setBusy] = useState<{ done: number; total: number } | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const mine = (wall?.gift_photos ?? []).filter((g) => g.number === me).length;
+
+  async function upload(files: FileList | null) {
+    const list = Array.from(files ?? []).slice(0, Math.max(0, 10 - mine));
+    if (!list.length) return;
+    setMsg(null);
+    const sb = supabase();
+    const { data: u } = await sb.auth.getUser();
+    let ok = 0;
+    const failed: string[] = [];
+    for (let i = 0; i < list.length; i++) {
+      setBusy({ done: i, total: list.length });
+      try {
+        const path = `${u.user!.id}/${crypto.randomUUID()}.jpg`;
+        const up = await sb.storage.from("gifts").upload(path, await compressImage(list[i]), { contentType: "image/jpeg" });
+        if (up.error) throw up.error;
+        const { error } = await sb.rpc("add_gift_photo", { p_path: path });
+        if (error) throw error;
+        ok++;
+      } catch (e) {
+        failed.push(`${list[i].name} (${errorText(e)})`);
+      }
+    }
+    setBusy(null);
+    setMsg({ ok: failed.length === 0, text: `${ok} photo${ok === 1 ? "" : "s"} added to the gift photo wall.${failed.length ? ` Couldn't add: ${failed.join(", ")}` : ""}` });
+    await refresh();
+  }
+
+  return (
+    <section className="flex flex-col gap-2.5 rounded-2xl bg-cream/5 p-4">
+      <h2 className="flex items-center gap-2 font-bold">
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gold/20 text-gold"><Gift size={16} className="bob" aria-hidden="true" /></span>
+        Unbox it and share!
+      </h2>
+      <p className="text-[13px] text-cream/70">Open your gift, snap a few photos. They go on the gift photo wall ({mine}/10 added).</p>
+      <label className={`flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-lg border border-cream/30 px-4 font-semibold hover:bg-cream/10 ${busy || mine >= 10 ? "pointer-events-none opacity-50" : ""}`}>
+        <Camera size={20} aria-hidden="true" /> {busy ? `Uploading ${busy.done + 1} of ${busy.total}…` : mine >= 10 ? "That's 10 photos" : "Add unboxing photos"}
+        <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />
+      </label>
+      {msg && <p role="status" className={`text-sm font-semibold ${msg.ok ? "text-gold" : "text-[#ffc2cc]"}`}>{msg.text}</p>}
     </section>
   );
 }
