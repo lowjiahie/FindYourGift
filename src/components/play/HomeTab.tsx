@@ -27,8 +27,8 @@ function nextUp(state: MyState): Next {
   if (phase === "setup") return { icon: Hourglass, anim: "spin-slow", title: "You're on the list", body: "Your numbers appear when the host runs the draw." };
   if (phase === "hiding" && !santa?.hidden_at) return { icon: Gift, anim: "bob", title: `Santa job for ${R}`, body: "Buy, label, hide the card, write clues.", cta: "Open my Santa job", tab: "hide" };
   if (phase === "hiding") return { icon: CheckCircle2, anim: "pop", title: "All set. Now we wait.", body: "Clues are sealed until the hunt starts.", cta: "Edit my clues", tab: "hide" };
-  if (hunter && !hunter.found_at && phase === "hunting") return { icon: ScanLine, anim: "wiggle", title: "The hunt is on!", body: `Find the QR card marked ${num(state.me?.number)}.`, cta: "Read my riddle", tab: "gift" };
-  if (hunter?.found_at && !hunter.checked_in_at) return { icon: TreePine, anim: "bob", title: "Claim your gift", body: `Find the gift marked ${hunter.private_code ?? ""} at the tree.`, cta: "Go to the tree", tab: "tree" };
+  if (hunter && !hunter.found_at && phase === "hunting") return { icon: ScanLine, anim: "wiggle", title: "The hunt is on!", body: `Find the public QR code marked ${num(state.me?.number)} and scan it for your private code.`, cta: "Read my riddle", tab: "gift" };
+  if (hunter?.found_at && !hunter.checked_in_at) return { icon: TreePine, anim: "bob", title: "Claim your gift", body: `Find the gift with private code ${hunter.private_code ?? ""} at the tree.`, cta: "Go to the tree", tab: "tree" };
   if (hunter?.checked_in_at && santa && !santa.found_at) return { icon: QrCode, anim: "wiggle", title: `${R} still needs you`, body: "They're still searching. Throw them a clue.", cta: `Help ${R}`, tab: "hide" };
   return { icon: PartyPopper, anim: "wiggle", title: "Merry Christmas!", body: "Thanks for playing. See everyone's photos.", cta: "Photo wall", tab: "tree" };
 }

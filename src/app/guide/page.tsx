@@ -62,9 +62,9 @@ export default function GuidePage() {
       <Chapter id="hunt" n={3} title="Party day: the hunt" when="When the host says go">
         <Step n={8} title="Read your riddle" line="Everyone's opens at the same moment." art={<HintArt />}
           chips={[[Lightbulb, "Hints unlock on a timer"], [MessageCircle, "Chat with your Santa"]]} />
-        <Step n={9} title="Find your card, scan it" line="Your card shows your private code." art={<ScanArt />}
-          chips={[[ScanLine, "Find Mine → Scan a card"], [Undo2, "Wrong card? Put it back"]]} />
-        <Step n={10} title="Claim your gift" line="Find the gift with your code, type it in, snap a photo." art={<ClaimArt />}
+        <Step n={9} title="Find the public QR code" line="Scan it in the app and get your private code." art={<ScanArt />}
+          chips={[[ScanLine, "Find Mine → Scan"], [Undo2, "Not yours? Put it back"]]} />
+        <Step n={10} title="Claim your gift" line="Find the gift with that private code at the tree. Type the private code in + snap a photo." art={<ClaimArt />}
           chips={[[TreePine, "Tree tab"], [Camera, "Goes on the photo wall"]]} />
         <Step n={11} title="Say thanks" line="Your Santa stays a secret. Forever." art={<ThanksArt />}
           chips={[[PartyPopper, "Merry Christmas!"]]} />

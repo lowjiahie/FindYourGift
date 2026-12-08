@@ -34,7 +34,7 @@ export function GiftTab({ state, now, go, refresh, initialCode, onSeen }: {
     if (initialCode && phase === "hunting" && hunterThread && !foundAt) setScanOpen(true);
   }, [initialCode, phase, hunterThread, foundAt]);
 
-  if (!hunter) return <Locked title="Your hunt starts after the draw" body="Once the host runs the draw, a QR card with your number will be hidden for you." />;
+  if (!hunter) return <Locked title="Your hunt starts after the draw" body="Once the host runs the draw, a public QR code with your number will be hidden for you." />;
 
   if (phase === "setup" || phase === "hiding")
     return (
@@ -49,7 +49,7 @@ export function GiftTab({ state, now, go, refresh, initialCode, onSeen }: {
         </p>
         <p className={`pop flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ${hunter.santa_ready ? "bg-gold/20 text-gold" : "bg-cream/10 text-cream/80"}`}>
           {hunter.santa_ready
-            ? <><CheckCircle2 size={18} aria-hidden="true" /> Your Santa has hidden your card</>
+            ? <><CheckCircle2 size={18} aria-hidden="true" /> Your Santa has hidden your QR code</>
             : <><Hourglass size={18} className="spin-slow" aria-hidden="true" /> Your Santa is still hiding it</>}
         </p>
       </div>
@@ -72,7 +72,7 @@ export function GiftTab({ state, now, go, refresh, initialCode, onSeen }: {
           <span className="font-serif text-2xl font-bold leading-none">{N}</span>
         </span>
         <div className="min-w-0 flex-1">
-          <h1 className="font-serif text-3xl font-bold leading-tight">{hunter.found_at ? "Card found!" : phase === "ended" ? "Hunt is over" : "Find your card"}</h1>
+          <h1 className="font-serif text-3xl font-bold leading-tight">{hunter.found_at ? "QR code found!" : phase === "ended" ? "Hunt is over" : "Find your QR code"}</h1>
           {!hunter.found_at && phase === "hunting" && (
             <p className="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold tabular-nums text-cream/80">
               <span className="live-dot h-2 w-2 rounded-full bg-berry" aria-hidden="true" /> Hunting {clock(elapsed)}
@@ -102,7 +102,7 @@ export function GiftTab({ state, now, go, refresh, initialCode, onSeen }: {
                 <span className="relative flex h-8 w-8 items-center justify-center overflow-hidden rounded-md">
                   <QrCode size={26} aria-hidden="true" /><span className="scanline" aria-hidden="true" />
                 </span>
-                Found a card? Scan it
+                Found the public QR code? Scan it
               </Button>
               <Button variant="ghost" onClick={nudge}><BellRing size={18} className="wiggle" aria-hidden="true" /> Stuck? Nudge your Santa</Button>
             </div>
@@ -129,8 +129,8 @@ function Found({ state, start, go }: { state: MyState; start: number; go: (t: Ta
   const claimed = !!hunter.checked_in_at;
   const steps = [
     { icon: TreePine, text: "Go to the Christmas tree" },
-    { icon: StickyNote, text: `Find the gift marked ${hunter.private_code ?? ""}` },
-    { icon: Camera, text: "Type the code, snap a photo" },
+    { icon: StickyNote, text: `Find the gift with private code ${hunter.private_code ?? ""}` },
+    { icon: Camera, text: "Type the private code in + snap a photo" },
   ];
   return (
     <div className="flex flex-col items-center gap-5 text-center">
@@ -247,17 +247,17 @@ function FoundSheet({ initialCode, onClose, onFound }: { initialCode?: string; o
       <form role="dialog" aria-modal="true" aria-label="Scan your QR card" onSubmit={(e) => { e.preventDefault(); check(code); }} onClick={(e) => e.stopPropagation()}
         className="pop mx-auto flex max-h-[92dvh] w-full max-w-md flex-col gap-3.5 overflow-y-auto rounded-t-2xl bg-cream p-6 pb-8 text-ink">
         <div className="flex items-center justify-between">
-          <h2 className="flex items-center gap-2 font-serif text-2xl font-bold"><ScanLine size={24} className="text-berry" aria-hidden="true" /> Scan the card</h2>
+          <h2 className="flex items-center gap-2 font-serif text-2xl font-bold"><ScanLine size={24} className="text-berry" aria-hidden="true" /> Scan the public QR code</h2>
           <button type="button" aria-label="Close" onClick={onClose} className="flex h-11 w-11 items-center justify-center"><X size={22} aria-hidden="true" /></button>
         </div>
         {notYours && (
           <div role="alert" className="pop flex items-center gap-3 rounded-xl bg-berry/10 p-3">
             <Undo2 size={26} className="wiggle shrink-0 text-berry" aria-hidden="true" />
-            <p className="text-sm"><b className="block text-berry-dark">Not your card!</b> Put it back exactly where you found it.</p>
+            <p className="text-sm"><b className="block text-berry-dark">Not your QR code!</b> Put it back exactly where you found it.</p>
           </div>
         )}
         {camera ? (
-          <Scanner hint="Point at the QR card" onResult={(text) => {
+          <Scanner hint="Point at the public QR code" onResult={(text) => {
             const c = codeFromScan(text, "t");
             setCode(c);
             setCamera(false);
@@ -267,10 +267,10 @@ function FoundSheet({ initialCode, onClose, onFound }: { initialCode?: string; o
         ) : (
           <button type="button" onClick={() => { setErr(null); setNotYours(false); setCamera(true); }}
             className="flex min-h-12 items-center justify-center gap-2 rounded-lg border-[1.5px] border-pine font-semibold text-pine">
-            <QrCode size={20} aria-hidden="true" /> {notYours ? "Scan another card" : "Scan with the camera"}
+            <QrCode size={20} aria-hidden="true" /> {notYours ? "Scan another QR code" : "Scan with the camera"}
           </button>
         )}
-        <label htmlFor="tagcode" className="text-sm text-ink-soft">Or type the code under the QR</label>
+        <label htmlFor="tagcode" className="text-sm text-ink-soft">Or type the public code printed under the QR</label>
         <Field id="tagcode" value={code} onChange={(e) => { setCode(e.target.value.toUpperCase()); setErr(null); setNotYours(false); }}
           placeholder="HOLLY-123" autoCapitalize="characters" className="text-center text-lg tracking-[0.2em]" />
         {err && <p role="alert" className="text-sm font-semibold text-berry-dark">{err}</p>}

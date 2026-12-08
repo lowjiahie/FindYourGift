@@ -40,7 +40,7 @@ export function DrawReveal({ me, santaFor, onDone }: { me: number; santaFor: num
             <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl bg-pine font-serif text-4xl font-bold text-gold">{num(me)}</div>
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">You are</p>
-              <p className="text-[15px] leading-snug">Find the QR card marked <strong>{num(me)}</strong> and scan it to get your private code. Then claim the gift with that code under the tree.</p>
+              <p className="text-[15px] leading-snug">Find the public QR code marked <strong>{num(me)}</strong> and scan it to get your private code. Then find the gift with that private code at the tree.</p>
             </div>
           </div>
           <div className="flex items-center gap-4 rounded-3xl bg-berry p-5 text-left text-white">

@@ -67,10 +67,10 @@ export function WallView({ wall, now, toast }: { wall: WallData; now: number; to
           {(phase === "hunting" || phase === "hiding") && (
             <div className="mt-auto flex flex-col gap-2.5 rounded-3xl bg-cream px-5 py-4 text-ink shadow-2xl">
               <p className="font-serif text-3xl font-bold">How to claim</p>
-              <HowStep icon={QrCode} n={1}>Find <b>your</b> QR card</HowStep>
-              <HowStep icon={KeyRound} n={2}>Scan it to get your code</HowStep>
-              <HowStep icon={Gift} n={3}>Find the gift with that code</HowStep>
-              <HowStep icon={Camera} n={4}>Type it in + snap a photo</HowStep>
+              <HowStep icon={QrCode} n={1}>Find the public QR code</HowStep>
+              <HowStep icon={KeyRound} n={2}>Scan it and get your private code</HowStep>
+              <HowStep icon={Gift} n={3}>Find the gift with that private code at the tree</HowStep>
+              <HowStep icon={Camera} n={4}>Type the private code in + snap a photo</HowStep>
             </div>
           )}
         </section>

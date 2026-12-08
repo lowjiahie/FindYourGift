@@ -30,9 +30,9 @@ export function TreeTab({ state, wall, refresh, go }: {
   const total = wall?.total ?? 0;
   const claimed = wall?.checked_in ?? 0;
   const route = [
-    { icon: QrCode, text: "Find your card" },
-    { icon: StickyNote, text: "Get the code" },
-    { icon: Gift, text: "Claim it here" },
+    { icon: QrCode, text: "Find the public QR code" },
+    { icon: StickyNote, text: "Get your private code" },
+    { icon: Gift, text: "Find your gift here" },
   ];
   return (
     <>
@@ -135,11 +135,11 @@ function CheckIn({ refresh, myNumber, privateCode }: { refresh: () => Promise<vo
       </header>
 
       <Step n={1} done={codeOk} icon={Gift} title="Find your gift">
-        <p className="text-[13px] text-cream/70">Look under the tree for the sticky note with your code.</p>
+        <p className="text-[13px] text-cream/70">Find the gift with this private code at the tree.</p>
         <PrivateCode code={privateCode} />
       </Step>
 
-      <Step n={2} done={codeOk} icon={KeyRound} title="Type the code on the gift">
+      <Step n={2} done={codeOk} icon={KeyRound} title="Type the private code in">
         <div className={`sticky-note -rotate-1 px-4 pb-3 pt-5 ${wrong ? "wiggle" : ""}`}>
           <label htmlFor="giftcode" className="mb-1 block text-center text-[11px] font-bold uppercase tracking-widest text-[#6b5a10]">Code on the sticky note</label>
           <input id="giftcode" value={code} onChange={(e) => { setCode(e.target.value.toUpperCase()); setErr(null); }} maxLength={8}

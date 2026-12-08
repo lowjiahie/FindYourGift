@@ -44,8 +44,8 @@ export function playerChecklist(state: MyState): { santa: Step[]; hunter: Step[]
     hasWish: !!me?.wish, cluesWritten: !!(santa.note && santa.hint2 && santa.hint3), submitted: !!santa.hidden_at,
   });
   const hunterList: Step[] = event.phase === "hiding" || !hunter ? [] : [
-    { key: "found", short: "Card found", label: "Find your QR card and scan it", done: !!hunter.found_at, tab: "gift" },
-    { key: "claimed", short: "Claimed", label: "Pick up your gift at the tree and check in", done: !!hunter.checked_in_at, tab: "tree" },
+    { key: "found", short: "QR found", label: "Find the public QR code and scan it for your private code", done: !!hunter.found_at, tab: "gift" },
+    { key: "claimed", short: "Claimed", label: "Find the gift with that private code at the tree, type it in + snap a photo", done: !!hunter.checked_in_at, tab: "tree" },
     { key: "thanks", short: "Thanks", label: "Send your Santa a thank-you", done: !!hunter.thanks, tab: "tree", optional: true },
   ];
   // The wish can only change before the hunt.
