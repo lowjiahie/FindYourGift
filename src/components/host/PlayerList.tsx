@@ -140,7 +140,12 @@ function Row({ r, phase, run, onRescue }: { r: HostRow; phase: Phase; run: Run; 
         )}
         <Action danger onClick={() =>
           phase === "setup" || !r.has_gift
-            ? run(`Removed ${r.name}`, () => sb.from("participants").delete().eq("id", r.id), `Remove ${r.name} from the guest list?`)
+            ? run(`Removed ${r.name}. They are no longer on the list and won't be in the draw.`, async () => {
+                // Check a row really went: a delete that matches nothing isn't an error by itself.
+                const res = await sb.from("participants").delete().eq("id", r.id).select("id");
+                if (!res.error && (res.data?.length ?? 0) === 0) return { error: { message: `Nothing was removed for ${r.name}. Reload the page and try again.` } };
+                return res;
+              }, `Remove ${r.name} (${r.email}) from the guest list? They won't be in the draw.`)
             : run(`Removed ${r.name}; the loop was reconnected`, () => sb.rpc("host_remove_player", { p_id: r.id }), `Remove ${r.name} (no-show)? Their Santa's gift goes to the next person instead.`)
         }>Remove</Action>
       </div>

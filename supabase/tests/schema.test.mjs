@@ -67,6 +67,11 @@ check("re-added guest who signed in before shows as joined", linked.find((r) => 
 check("an account that never signed in is not treated as joined", linked.find((r) => r.email === "never@x.com").user_id === null);
 await db.query("delete from participants where email in ('back@x.com','never@x.com')");
 await expectErr("malformed email refused", as("host@x.com", "insert into participants(name,email) values ('X','jiahie，jh.low@x.com')"));
+// removing a guest really removes them, so the draw can't include them
+await as("host@x.com", `insert into participants(name,email) values ('Gone','gone@x.com')`);
+check("player cannot remove guests", (await as("p2@x.com", "delete from participants where email='gone@x.com' returning id")).length === 0);
+check("host removes a guest", (await as("host@x.com", "delete from participants where email='gone@x.com' returning id")).length === 1);
+check("removed guest is gone", (await db.query("select 1 from participants where email='gone@x.com'")).rows.length === 0);
 await expectErr("player cannot insert guests", as("p2@x.com", `insert into participants(name,email) values ('X','x@x.com')`));
 check("player sees no guest list", (await as("p2@x.com", "select * from participants")).length === 0);
 const st0 = (await as("p2@x.com", "select my_state() s"))[0].s;

@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "How it works", description: "The Sec
 
 const chapters = [
   { id: "before", label: "Before", icon: "bag" as const },
-  { id: "day", label: "The day", icon: "tree" as const },
+  { id: "day", label: "Day before", icon: "tree" as const },
   { id: "hunt", label: "Hunt", icon: "scan" as const },
 ];
 
@@ -39,7 +39,7 @@ export default function GuidePage() {
 
       <ChapterNav chapters={chapters} />
 
-      <Chapter id="before" n={1} title="Before the party" when="Right after the draw">
+      <Chapter id="before" n={1} title="After the draw" when="Weeks before the party">
         <Step n={1} title="Get your two numbers" line="Only numbers. Never names." art={<NumbersArt />}
           chips={[[Dices, "You are #02"], [Gift, "You buy for #05"]]} />
         <Step n={2} title="Write your wish" line="Your Santa reads it, nobody else." art={<WishArt />}
@@ -50,7 +50,7 @@ export default function GuidePage() {
           chips={[[QrCode, "Printed by the host"]]} />
       </Chapter>
 
-      <Chapter id="day" n={2} title="Party day" when="Before the hunt starts">
+      <Chapter id="day" n={2} title="The day before" when="Hide the card, drop off the gift">
         <Step n={5} title="Gift under the tree" line="It waits there until its owner claims it." art={<TreeArt />}
           chips={[[TreePine, "Sticky note facing out"]]} />
         <Step n={6} title="Hide the card, write clues" line="Riddle + 2 hints + a photo of the spot. Then Submit." art={<ClueArt />}
@@ -59,7 +59,7 @@ export default function GuidePage() {
           chips={[[BellRing, "Pop-up reminders"]]} />
       </Chapter>
 
-      <Chapter id="hunt" n={3} title="The hunt" when="When the host says go">
+      <Chapter id="hunt" n={3} title="Party day: the hunt" when="When the host says go">
         <Step n={8} title="Read your riddle" line="Everyone's opens at the same moment." art={<HintArt />}
           chips={[[Lightbulb, "Hints unlock on a timer"], [MessageCircle, "Chat with your Santa"]]} />
         <Step n={9} title="Find your card, scan it" line="Your card shows your private code." art={<ScanArt />}

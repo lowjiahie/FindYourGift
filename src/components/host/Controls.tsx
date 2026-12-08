@@ -68,7 +68,12 @@ export function GameControls({ phase, rows, run }: { phase: string; rows: HostRo
             <input type="checkbox" checked={onlyJoined} onChange={(e) => setOnlyJoined(e.target.checked)} className="h-5 w-5 shrink-0" />
             Only people who have joined ({notJoined} haven&apos;t; they&apos;ll be removed)
           </label>
-          <Button className="glow" onClick={() => run("Draw done! Everyone now sees their numbers.", () => sb.rpc("host_draw", { p_only_joined: onlyJoined }), "Run the draw now? Everyone's numbers appear on their phones.")}>
+          <Button className="glow" onClick={() => {
+            const inDraw = onlyJoined ? rows.filter((r) => r.joined) : rows;
+            run(`Draw done for ${inDraw.length} players! Everyone now sees their numbers.`,
+              () => sb.rpc("host_draw", { p_only_joined: onlyJoined }),
+              `Run the draw for these ${inDraw.length} players? ${inDraw.map((r) => r.name).join(", ")}.${onlyJoined && notJoined ? ` ${notJoined} who haven't joined will be removed.` : ""} Everyone's numbers appear on their phones.`);
+          }}>
             <Dices size={18} aria-hidden="true" /> Run the draw
           </Button>
         </>
