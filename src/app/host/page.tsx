@@ -10,6 +10,7 @@ import { Button, Notice, Spinner } from "@/components/ui";
 import { PlayerList } from "@/components/host/PlayerList";
 import { RescuePanel } from "@/components/host/RescuePanel";
 import { GameControls, StatTile } from "@/components/host/Controls";
+import { Guests } from "@/components/host/Guests";
 import { BookOpen, CheckCircle2, Crown, Gift, LogOut, QrCode, ScanLine, Settings as SettingsIcon, TreePine, UserPlus, Users } from "lucide-react";
 
 type Ev = EventInfo & { id: number };
@@ -130,8 +131,7 @@ export default function HostPage() {
       {section === "Players" && <PlayerList rows={rows} phase={phase} run={run} onRescue={setRescue} />}
       {section === "Guests" && (
         <>
-          <GuestImport onDone={load} setMsg={setMsg} />
-          <InviteBox rows={rows} setMsg={setMsg} />
+          <Guests rows={rows} onDone={load} setMsg={setMsg} />
         </>
       )}
       {section === "Settings" && <Settings ev={ev} onSaved={load} setMsg={setMsg} />}
@@ -157,71 +157,6 @@ function ConfirmDialog({ text, onYes, onNo }: { text: string; onYes: () => void;
         <Button autoFocus variant="line" onClick={onNo}>Cancel</Button>
       </div>
     </div>
-  );
-}
-
-function GuestImport({ onDone, setMsg }: { onDone: () => void; setMsg: (m: { tone: "ok" | "error"; text: string }) => void }) {
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const parsed = text.split(/\r?\n/).map((line) => {
-    const parts = line.split(/[,\t;]/).map((s) => s.trim()).filter(Boolean);
-    const email = parts.find((p) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p));
-    const name = parts.find((p) => p !== email);
-    return email ? { name: name || email.split("@")[0], email: email.toLowerCase() } : null;
-  }).filter((x): x is { name: string; email: string } => !!x);
-
-  async function save() {
-    setBusy(true);
-    const { error } = await supabase().from("participants").upsert(parsed, { onConflict: "email", ignoreDuplicates: true });
-    setBusy(false);
-    if (error) setMsg({ tone: "error", text: errorText(error) });
-    else {
-      setMsg({ tone: "ok", text: `Added ${parsed.length} guests.` });
-      setText("");
-      onDone();
-    }
-  }
-
-  return (
-    <section className="flex flex-col gap-3">
-      <h2 className="font-serif text-2xl font-bold">Add guests</h2>
-      <label htmlFor="guests" className="text-sm text-cream/80">One per line: <code>Name, email</code>. You can paste two columns straight from Excel or Google Sheets.</label>
-      <textarea id="guests" rows={6} value={text} onChange={(e) => setText(e.target.value)}
-        placeholder={"Alex Tan, alex@example.com\nJordan Lee, jordan@example.com"}
-        className="rounded-2xl border-[1.5px] border-[#c9bfae] bg-white p-4 font-mono text-sm text-ink" />
-      <Button className="sm:w-auto sm:self-start" disabled={busy || parsed.length === 0} onClick={save}>
-        {parsed.length ? `Add ${parsed.length} guest${parsed.length > 1 ? "s" : ""}` : "Add guests"}
-      </Button>
-    </section>
-  );
-}
-
-function InviteBox({ rows, setMsg }: { rows: HostRow[]; setMsg: (m: { tone: "ok" | "error"; text: string }) => void }) {
-  const [busy, setBusy] = useState(false);
-  const pending = rows.filter((r) => !r.joined).length;
-  async function send() {
-    setBusy(true);
-    const { data } = await supabase().auth.getSession();
-    const res = await fetch("/api/invite", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${data.session?.access_token}` }, body: "{}" });
-    const json = await res.json();
-    setBusy(false);
-    if (!res.ok) setMsg({ tone: "error", text: json.error ?? "Could not send invites" });
-    else {
-      const failed = (json.results as { ok: boolean; email: string; error?: string }[]).filter((r) => !r.ok);
-      setMsg({ tone: failed.length ? "error" : "ok", text: `Sent ${json.sent} invite emails.${failed.length ? ` Failed: ${failed.map((f) => `${f.email} (${f.error})`).join(", ")}` : ""}` });
-    }
-  }
-  return (
-    <section className="flex flex-col gap-3">
-      <h2 className="font-serif text-2xl font-bold">Invite emails</h2>
-      <p className="text-sm text-cream/80">
-        Sends an invite to everyone who hasn&apos;t joined yet ({pending}). They can also just open the site and sign in with their email to get a code.
-      </p>
-      <Button variant="gold" className="sm:w-auto sm:self-start" disabled={busy || pending === 0} onClick={send}>
-        {busy ? "Sending…" : `Send invites to ${pending}`}
-      </Button>
-    </section>
   );
 }
 

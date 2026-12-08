@@ -105,6 +105,14 @@ SUPABASE_SERVICE_ROLE_KEY=sb_secret_...             # secret key（旧版叫 ser
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ```
 
+邀请邮件（Host → Guests → Send invites）由网站自己用 Gmail 发送，只通知“你被邀请了”并附上网址，**不含验证码**。需要再加两个只给服务器用的变量：
+
+```
+SMTP_USER=你的Gmail地址
+SMTP_PASS=Gmail 应用专用密码（16 位，在 Google 账户 → 安全 → 两步验证 → 应用专用密码 生成）
+SMTP_FROM_NAME=Christmas Gift Hunt   # 可选，发件人名称
+```
+
 ⚠️ `SUPABASE_SERVICE_ROLE_KEY` 是最高权限的钥匙，**不要**加 `NEXT_PUBLIC_` 前缀，也不要提交到 Git（`.env.local` 已经在 `.gitignore` 里了）。
 
 ### 6. 本地运行

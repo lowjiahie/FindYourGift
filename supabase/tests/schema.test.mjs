@@ -52,6 +52,10 @@ function check(label, cond) { console.log(cond ? "ok:" : "FAIL:", label); if (!c
 
 // host adds guests
 await as("host@x.com", `insert into participants(name,email) values ('P One','p1@x.com'),('P Two','p2@x.com'),('P Three','p3@x.com'),('P Four','p4@x.com'),('P Five','p5@x.com')`);
+await db.query("update participants set invited_at = now() where email = 'p1@x.com'");
+await db.query("update participants set invite_error = 'could not send' where email = 'p2@x.com'");
+const inv = (await as("host@x.com", "select host_overview() o"))[0].o;
+check("host sees invite status per guest", inv.find((r) => r.email === "p1@x.com").invited_at && inv.find((r) => r.email === "p2@x.com").invite_error === "could not send" && inv.find((r) => r.email === "p3@x.com").invited_at === null);
 await expectErr("player cannot insert guests", as("p2@x.com", `insert into participants(name,email) values ('X','x@x.com')`));
 check("player sees no guest list", (await as("p2@x.com", "select * from participants")).length === 0);
 const st0 = (await as("p2@x.com", "select my_state() s"))[0].s;

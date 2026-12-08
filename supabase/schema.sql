@@ -58,6 +58,9 @@ create table if not exists public.participants (
 alter table public.participants add column if not exists wish text;
 -- Set once the player has watched their draw animation, so it plays only once.
 alter table public.participants add column if not exists draw_seen_at timestamptz;
+-- Invitation email: when it last went out, and why the last attempt failed (null = fine).
+alter table public.participants add column if not exists invited_at timestamptz;
+alter table public.participants add column if not exists invite_error text;
 
 -- One row per gift: santa → recipient. `id` is the opaque chat thread id.
 create table if not exists public.assignments (
@@ -480,6 +483,7 @@ begin
     select jsonb_agg(jsonb_build_object(
       'id', p.id, 'name', p.name, 'email', p.email, 'number', p.number,
       'joined', p.user_id is not null,
+      'invited_at', p.invited_at, 'invite_error', p.invite_error, 'added_at', p.created_at,
       'is_me', lower(p.email) = me_player,
       -- their own hiding job (as Santa): none / draft / submitted (= card hidden)
       'hid_gift', out_g.hidden_at is not null,

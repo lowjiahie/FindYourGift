@@ -76,6 +76,10 @@ export type HostRow = {
   email: string;
   number: number | null;
   joined: boolean;
+  /** When the invitation email last went out, and why the last attempt failed. */
+  invited_at: string | null;
+  invite_error: string | null;
+  added_at: string;
   is_me: boolean;
   hid_gift: boolean;
   /** Their own Santa job: clues not started, saved as a draft, or submitted (card hidden). */
