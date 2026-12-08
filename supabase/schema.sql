@@ -582,7 +582,7 @@ begin
     from assignments a join participants p on p.id = a.recipient_id), '[]'::jsonb);
 end $$;
 
--- Rescue data for the gift a given number is hunting. Blocked for the host's own number.
+-- Rescue data for the gift a given number is hunting (the app warns the host before opening their own).
 create or replace function public.host_rescue(p_number int) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare a assignments; p participants; me_player text;
@@ -590,10 +590,7 @@ begin
   perform require_admin();
   select * into p from participants where number = p_number;
   if p.id is null then raise exception 'No player #%', p_number; end if;
-  select lower(player_email) into me_player from admins where lower(email) = lower(auth.jwt() ->> 'email');
-  if lower(p.email) = me_player then
-    raise exception 'Spoiler shield: this is your own gift. Ask a co-host to help.';
-  end if;
+  -- The host may open their own gift's clues too; the app warns them first.
   select * into a from assignments where recipient_id = p.id;
   return jsonb_build_object('number', p_number, 'name', p.name, 'tag_code', a.tag_code, 'private_code', a.private_code,
     'submitted', a.hidden_at is not null,
@@ -731,10 +728,7 @@ begin
   if (select phase from event where id = 1) <> 'hunting' then raise exception 'The hunt is not running'; end if;
   select * into p from participants where number = p_number;
   if p.id is null then raise exception 'No player #%', p_number; end if;
-  select lower(player_email) into me_player from admins where lower(email) = lower(auth.jwt() ->> 'email');
-  if lower(p.email) = me_player then
-    raise exception 'Spoiler shield: this is your own gift. Ask a co-host to help.';
-  end if;
+  -- The host may open their own gift's clues too; the app warns them first.
   select * into a from assignments where recipient_id = p.id;
   perform rescue_gift(a, 'The host');
 end $$;

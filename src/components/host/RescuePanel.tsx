@@ -7,7 +7,7 @@ import { Button, Icon } from "@/components/ui";
 
 type Rescue = { number: number; name: string; tag_code: string; private_code: string; submitted: boolean; note: string | null; hint2: string | null; hint3: string | null; has_spot_photo: boolean; level: number; found_at: string | null };
 
-/** Everything about the card a hunter is looking for. Blocked for the host's own number. */
+/** Everything about the card a hunter is looking for. The host's own number is allowed after a warning in the list. */
 export function RescuePanel({ number, onClose, onChanged }: { number: number; onClose: () => void; onChanged: () => void }) {
   const [data, setData] = useState<Rescue | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);

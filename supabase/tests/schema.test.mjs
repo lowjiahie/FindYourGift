@@ -197,7 +197,7 @@ check("host cannot read chats", (await as("host@x.com", "select * from messages"
 
 // host rescue + spoiler shield
 const p1num = (await db.query("select number from participants where email='p1@x.com'")).rows[0].number;
-await expectErr("spoiler shield on host's own number", as("host@x.com", "select host_rescue($1)", [p1num]));
+check("host may open their own gift's clues (the app warns first)", !!(await as("host@x.com", "select host_rescue($1) r", [p1num]))[0].r.note);
 const r2 = (await as("host@x.com", "select host_rescue($1) r", [s2h.me.number]))[0].r;
 check("rescue returns note for p2's gift", r2.note.startsWith("note from"));
 check("rescue photo reference contains no uploader identity", r2.has_spot_photo && !!r2.photo_ref && !('spot_photo_path' in r2) && !Object.values(users).some((id) => JSON.stringify(r2).includes(id)));
@@ -221,7 +221,8 @@ await as("host@x.com", "select host_rescue_reveal($1)", [p3num]);
 const p3r = (await as("p3@x.com", "select my_state() s"))[0].s.hunter;
 check("host rescue shows the photo at once", p3r.level === 4 && p3r.has_photo_hint === true);
 await expectErr("rescue twice is refused", as("host@x.com", "select host_rescue_reveal($1)", [p3num]));
-await expectErr("host can't rescue their own gift", as("host@x.com", "select host_rescue_reveal($1)", [p1num]));
+await as("host@x.com", "select host_rescue_reveal($1)", [p1num]);
+check("host may rescue their own gift too", (await as("p1@x.com", "select my_state() s"))[0].s.hunter.has_photo_hint === true);
 const p4santa = (await db.query("select s.email from assignments a join participants s on s.id=a.santa_id join participants r on r.id=a.recipient_id where r.email='p4@x.com'")).rows[0].email;
 await as(p4santa, "select santa_rescue()");
 check("santa rescue shows the photo at once", (await as("p4@x.com", "select my_state() s"))[0].s.hunter.has_photo_hint === true);
