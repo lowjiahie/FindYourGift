@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, Clock, Mail, MailPlus, RefreshCw, Send, Sp
 import { errorText, supabase } from "@/lib/supabase";
 import type { HostRow } from "@/lib/types";
 import { Button } from "@/components/ui";
+import { parseGuests } from "@/lib/guestList";
 
 type Msg = (m: { tone: "ok" | "error"; text: string }) => void;
 type Status = "joined" | "failed" | "sent" | "new";
@@ -175,19 +176,9 @@ function GuestRow({ r, busy, disabled, onSend }: { r: HostRow; busy: boolean; di
 function GuestImport({ rows, onDone, setMsg }: { rows: HostRow[]; onDone: () => Promise<void> | void; setMsg: Msg }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const existing = new Set(rows.map((r) => r.email.toLowerCase()));
-
-  const seen = new Set<string>();
-  const parsed = text.split(/\r?\n/).map((line) => {
-    const parts = line.split(/[,\t;]/).map((s) => s.trim()).filter(Boolean);
-    const email = parts.find((p) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p))?.toLowerCase();
-    if (!email) return null;
-    const name = parts.find((p) => p.toLowerCase() !== email) || email.split("@")[0];
-    const state = existing.has(email) ? "existing" : seen.has(email) ? "duplicate" : "new";
-    seen.add(email);
-    return { name, email, state };
-  }).filter((x): x is { name: string; email: string; state: "new" | "existing" | "duplicate" } => !!x);
+  const parsed = parseGuests(text, rows.map((r) => r.email));
   const toAdd = parsed.filter((p) => p.state === "new");
+  const nothingNew = parsed.length > 0 && toAdd.length === 0;
   const skipped = parsed.length - toAdd.length;
 
   async function save() {
@@ -196,7 +187,11 @@ function GuestImport({ rows, onDone, setMsg }: { rows: HostRow[]; onDone: () => 
       .upsert(toAdd.map(({ name, email }) => ({ name, email })), { onConflict: "email", ignoreDuplicates: true });
     setBusy(false);
     if (error) return setMsg({ tone: "error", text: errorText(error) });
-    setMsg({ tone: "ok", text: `Added ${toAdd.length} new guest${toAdd.length === 1 ? "" : "s"}.${skipped ? ` ${skipped} skipped (already on the list).` : ""} They show as "Not sent" below.` });
+    const already = parsed.filter((p) => p.state === "existing").map((p) => p.email);
+    setMsg({
+      tone: already.length ? "error" : "ok",
+      text: `Added ${toAdd.length} new guest${toAdd.length === 1 ? "" : "s"}.${already.length ? ` Not added, already on the list: ${already.join(", ")}.` : ""}${skipped - already.length > 0 ? ` ${skipped - already.length} repeated line(s) ignored.` : ""}`,
+    });
     setText("");
     await onDone();
   }
@@ -204,7 +199,7 @@ function GuestImport({ rows, onDone, setMsg }: { rows: HostRow[]; onDone: () => 
   return (
     <section className="flex flex-col gap-3">
       <h2 className="flex items-center gap-2 font-serif text-2xl font-bold"><UserPlus size={22} className="text-gold" aria-hidden="true" /> Add guests</h2>
-      <label htmlFor="guests" className="text-sm text-cream/80">One per line: <code>Name, email</code>. You can paste two columns straight from Excel or Google Sheets.</label>
+      <label htmlFor="guests" className="text-sm text-cream/80">One per line: <code>Name, email</code>. Paste two columns from Excel or Google Sheets; Chinese commas work too. Emails already on the list are never added twice.</label>
       <textarea id="guests" rows={5} value={text} onChange={(e) => setText(e.target.value)}
         placeholder={"Alex Tan, alex@example.com\nJordan Lee, jordan@example.com"}
         className="rounded-2xl border-[1.5px] border-[#c9bfae] bg-white p-4 font-mono text-sm text-ink" />
@@ -221,7 +216,7 @@ function GuestImport({ rows, onDone, setMsg }: { rows: HostRow[]; onDone: () => 
         </ul>
       )}
       <Button className="sm:w-auto sm:self-start" disabled={busy || toAdd.length === 0} onClick={save}>
-        <UserPlus size={18} aria-hidden="true" /> {toAdd.length ? `Add ${toAdd.length} new guest${toAdd.length > 1 ? "s" : ""}` : "Add guests"}
+        <UserPlus size={18} aria-hidden="true" /> {toAdd.length ? `Add ${toAdd.length} new guest${toAdd.length > 1 ? "s" : ""}` : nothingNew ? "Everyone here is already on the list" : "Add guests"}
       </Button>
     </section>
   );
