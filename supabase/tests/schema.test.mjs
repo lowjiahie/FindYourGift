@@ -271,6 +271,9 @@ await expectErr("players cannot list every photo", as("p2@x.com", "select host_a
 const wall = (await as("p3@x.com", "select wall_data() w"))[0].w;
 check("wall shows 1 checked in", wall.checked_in === 1 && wall.recent.length === 1 && wall.recent[0].thanks === "loved it");
 check("wall has no santa names", !JSON.stringify(wall).includes("santa_id"));
+check("wall shows names but never numbers", !JSON.stringify([wall.recent, wall.gift_photos, wall.fastest]).includes('"number"'));
+const p2wall = (await as("p2@x.com", "select wall_data() w"))[0].w;
+check("wall marks only your own photos as mine", wall.recent[0].mine === false && p2wall.recent[0].mine === true && p2wall.gift_photos[0].mine === true);
 await expectErr("uninvited account cannot read populated wall", as("stranger@x.com", "select wall_data()"));
 const santaOfP2 = (await db.query("select p.email from assignments a join participants p on p.id=a.santa_id join participants r on r.id=a.recipient_id where r.email='p2@x.com'")).rows[0].email;
 const sSt = (await as(santaOfP2, "select my_state() s"))[0].s;

@@ -462,18 +462,21 @@ begin
     'checked_in', (select count(*) from assignments where checked_in_at is not null),
     'recent', coalesce((
       select jsonb_agg(x order by x.checked_in_at desc) from (
-        select p.name, p.number, a.checked_in_at, a.checkin_photo_path as photo, a.thanks,
+        -- Names only, never numbers: a Santa knows their hunter's number, so name + number
+        -- would tell them who they shopped for. `mine` lets a player spot their own photo.
+        select p.name, p.user_id is not distinct from auth.uid() as mine,
+               a.checked_in_at, a.checkin_photo_path as photo, a.thanks,
                extract(epoch from (a.found_at - e.hunt_started_at))::int as seconds
           from assignments a join participants p on p.id = a.recipient_id
          where a.checked_in_at is not null
          order by a.checked_in_at desc limit 12) x), '[]'::jsonb),
     'gift_photos', coalesce((
       select jsonb_agg(x order by x.created_at desc) from (
-        select g.id, p.name, p.number, g.path as photo, g.created_at
+        select g.id, p.name, p.user_id is not distinct from auth.uid() as mine, g.path as photo, g.created_at
           from gift_photos g join participants p on p.id = g.participant_id
          order by g.created_at desc limit 60) x), '[]'::jsonb),
     'fastest', (
-      select jsonb_build_object('name', p.name, 'number', p.number,
+      select jsonb_build_object('name', p.name,
                                 'seconds', extract(epoch from (a.found_at - e.hunt_started_at))::int)
         from assignments a join participants p on p.id = a.recipient_id
        where a.found_at is not null and e.hunt_started_at is not null

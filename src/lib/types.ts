@@ -67,11 +67,11 @@ export type WallData = {
   hidden: number;
   found: number;
   checked_in: number;
-  recent: { name: string; number: number; checked_in_at: string; photo: string | null; thanks: string | null; seconds: number | null }[];
-  fastest: { name: string; number: number; seconds: number } | null;
+  recent: { name: string; mine: boolean; checked_in_at: string; photo: string | null; thanks: string | null; seconds: number | null }[];
+  fastest: { name: string; seconds: number } | null;
   most_clues: { hunter_number: number; count: number } | null;
   /** Unboxing photos, newest first. */
-  gift_photos?: { id: number; name: string; number: number; photo: string; created_at: string }[];
+  gift_photos?: { id: number; name: string; mine: boolean; photo: string; created_at: string }[];
 };
 
 export type HostRow = {

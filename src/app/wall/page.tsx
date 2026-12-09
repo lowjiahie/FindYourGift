@@ -30,7 +30,7 @@ export default function WallPage() {
     setOffset(new Date(data.now).getTime() - Date.now());
     // A new check-in since the last refresh gets the spotlight.
     const top = data.recent[0];
-    const key = top ? `${top.number}-${top.checked_in_at}` : "";
+    const key = top ? `${top.name}-${top.checked_in_at}` : "";
     if (lastSeen.current !== null && key && key !== lastSeen.current) setToast(top);
     lastSeen.current = key;
   }, []);

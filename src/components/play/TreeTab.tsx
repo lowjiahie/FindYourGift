@@ -23,7 +23,7 @@ export function TreeTab({ state, wall, refresh, go }: {
       <p className="flex items-center justify-center gap-2 rounded-full bg-cream/10 px-4 py-2 text-sm font-semibold">
         <Lock size={16} aria-hidden="true" /> Check-in is closed. Ask the host if you need help.
       </p>
-      <PhotoGrid wall={wall} me={state.me?.number ?? null} eventName={state.event.name} />
+      <PhotoGrid wall={wall} eventName={state.event.name} />
     </>
   );
   if (hunter?.found_at) return <CheckIn refresh={refresh} myNumber={me?.number ?? null} privateCode={hunter.private_code} />;
@@ -63,7 +63,7 @@ export function TreeTab({ state, wall, refresh, go }: {
           <div className="h-full rounded-full bg-gold transition-all duration-700" style={{ width: total ? `${(claimed / total) * 100}%` : "0%" }} />
         </div>
       </div>
-      <PhotoGrid wall={wall} me={state.me?.number ?? null} eventName={state.event.name} />
+      <PhotoGrid wall={wall} eventName={state.event.name} />
     </>
   );
 }
@@ -234,17 +234,17 @@ function Done({ state, wall, refresh, go }: { state: MyState; wall: WallData | n
       {state.santa && !state.santa.checked_in_at && (
         <Button variant="ghost" onClick={() => go("hide")}>Check on Hunter {num(state.santa.recipient_number)} <ArrowRight size={18} aria-hidden="true" /></Button>
       )}
-      <UnboxPhotos wall={wall} me={state.me?.number ?? null} refresh={refresh} />
-      <PhotoGrid wall={wall} me={state.me?.number ?? null} eventName={state.event.name} />
+      <UnboxPhotos wall={wall} refresh={refresh} />
+      <PhotoGrid wall={wall} eventName={state.event.name} />
     </>
   );
 }
 
-type WallItem = { key: string; name: string; number: number; url: string | null };
+type WallItem = { key: string; name: string; mine: boolean; url: string | null };
 
 /** Polaroid wall: tap a photo to see it big, download it, or dress up your own. */
-function Polaroids({ title, icon: Icon, items, empty, me, eventName }: {
-  title: string; icon: typeof Camera; items: WallItem[]; empty: string; me: number | null; eventName: string;
+function Polaroids({ title, icon: Icon, items, empty, eventName }: {
+  title: string; icon: typeof Camera; items: WallItem[]; empty: string; eventName: string;
 }) {
   const [open, setOpen] = useState<WallItem | null>(null);
   return (
@@ -264,37 +264,37 @@ function Polaroids({ title, icon: Icon, items, empty, me, eventName }: {
               ) : (
                 <span className="flex aspect-square w-full items-center justify-center rounded bg-pine-light text-cream"><Gift size={30} aria-hidden="true" /></span>
               )}
-              <span className="font-hand text-lg leading-none">{r.name.split(" ")[0]} · {num(r.number)}</span>
+              <span className="font-hand text-lg leading-none">{r.name.split(" ")[0]}</span>
             </button>
           ))}
         </div>
       )}
       {open?.url && (
-        <PhotoViewer url={open.url} label={`${open.name}'s photo`} mine={open.number === me} eventName={eventName}
-          name={`${open.name.split(" ")[0]} · ${num(open.number)}`} onClose={() => setOpen(null)} />
+        <PhotoViewer url={open.url} label={`${open.name}'s photo`} mine={open.mine} eventName={eventName}
+          name={open.name.split(" ")[0]} onClose={() => setOpen(null)} />
       )}
     </section>
   );
 }
 
 /** The check-in wall and the unboxing (gift) wall, kept apart. */
-function PhotoGrid({ wall, me, eventName }: { wall: WallData | null; me: number | null; eventName: string }) {
+function PhotoGrid({ wall, eventName }: { wall: WallData | null; eventName: string }) {
   if (!wall) return null;
-  const checkins: WallItem[] = wall.recent.map((r) => ({ key: `c${r.number}`, name: r.name, number: r.number, url: checkinPhotoUrl(r.photo) }));
-  const gifts: WallItem[] = (wall.gift_photos ?? []).map((g) => ({ key: `g${g.id}`, name: g.name, number: g.number, url: giftPhotoUrl(g.photo) }));
+  const checkins: WallItem[] = wall.recent.map((r) => ({ key: `c${r.name}-${r.checked_in_at}`, name: r.name, mine: r.mine, url: checkinPhotoUrl(r.photo) }));
+  const gifts: WallItem[] = (wall.gift_photos ?? []).map((g) => ({ key: `g${g.id}`, name: g.name, mine: g.mine, url: giftPhotoUrl(g.photo) }));
   return (
     <>
-      <Polaroids title="Check-in wall" icon={TreePine} items={checkins} empty="Check-in photos will pop up here." me={me} eventName={eventName} />
-      <Polaroids title="Gift photo wall" icon={Gift} items={gifts} empty="Unboxing photos will pop up here." me={me} eventName={eventName} />
+      <Polaroids title="Check-in wall" icon={TreePine} items={checkins} empty="Check-in photos will pop up here." eventName={eventName} />
+      <Polaroids title="Gift photo wall" icon={Gift} items={gifts} empty="Unboxing photos will pop up here." eventName={eventName} />
     </>
   );
 }
 
 /** After checking in: add unboxing photos to the gift photo wall. */
-function UnboxPhotos({ wall, me, refresh }: { wall: WallData | null; me: number | null; refresh: () => Promise<void> }) {
+function UnboxPhotos({ wall, refresh }: { wall: WallData | null; refresh: () => Promise<void> }) {
   const [busy, setBusy] = useState<{ done: number; total: number } | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const mine = (wall?.gift_photos ?? []).filter((g) => g.number === me).length;
+  const mine = (wall?.gift_photos ?? []).filter((g) => g.mine).length;
 
   async function upload(files: FileList | null) {
     const list = Array.from(files ?? []).slice(0, Math.max(0, 10 - mine));

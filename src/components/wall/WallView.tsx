@@ -7,7 +7,7 @@ import {
   Sparkles, Timer, type LucideIcon,
 } from "lucide-react";
 import { checkinPhotoUrl, giftPhotoUrl } from "@/lib/supabase";
-import { clock, num } from "@/lib/format";
+import { clock } from "@/lib/format";
 import type { WallData } from "@/lib/types";
 import { Celebrate, CompanyLogo, Lights } from "@/components/Festive";
 
@@ -83,8 +83,8 @@ export function WallView({ wall, now, toast }: { wall: WallData; now: number; to
           <div className="flex flex-col gap-3">
             <h2 className="flex items-center gap-2 font-serif text-3xl font-bold"><Sparkles size={24} className="sparkle text-gold" aria-hidden="true" /> Just claimed</h2>
             {wall.recent[0] ? (
-              <div key={`${wall.recent[0].number}-${wall.recent[0].checked_in_at}`} className="pop flex flex-col gap-2 rounded-2xl bg-berry p-5 shadow-xl">
-                <p className="text-xl"><strong>{first(wall.recent[0].name)} {num(wall.recent[0].number)}</strong></p>
+              <div key={`${wall.recent[0].name}-${wall.recent[0].checked_in_at}`} className="pop flex flex-col gap-2 rounded-2xl bg-berry p-5 shadow-xl">
+                <p className="text-xl"><strong>{first(wall.recent[0].name)}</strong></p>
                 <p className="flex items-center gap-2 text-cream/90"><Clock size={16} aria-hidden="true" /> {wall.recent[0].seconds != null ? `Found in ${clock(wall.recent[0].seconds)}` : "Found their gift"}</p>
                 {wall.recent[0].thanks && <p className="font-hand text-2xl leading-tight">&ldquo;{wall.recent[0].thanks}&rdquo;</p>}
               </div>
@@ -93,8 +93,8 @@ export function WallView({ wall, now, toast }: { wall: WallData; now: number; to
             )}
             <ul className="flex flex-col">
               {wall.recent.slice(1, 6).map((r) => (
-                <li key={`${r.number}-${r.checked_in_at}`} className="flex items-center gap-2 border-b border-cream/15 py-2.5">
-                  <Gift size={16} className="text-gold" aria-hidden="true" /> {first(r.name)} {num(r.number)}
+                <li key={`${r.name}-${r.checked_in_at}`} className="flex items-center gap-2 border-b border-cream/15 py-2.5">
+                  <Gift size={16} className="text-gold" aria-hidden="true" /> {first(r.name)}
                   <span className="ml-auto text-sm tabular-nums text-cream/60">{r.seconds != null ? clock(r.seconds) : ""}</span>
                 </li>
               ))}
@@ -163,7 +163,7 @@ function Ticker({ wall }: { wall: WallData }) {
   const items: { icon: LucideIcon; text: string }[] = [
     ...(wall.event.phase === "hunting" ? [{ icon: QrCode, text: `${wall.found} cards found · ${out} still out there` }] : []),
     ...(wall.event.phase === "hiding" ? [{ icon: QrCode, text: `${wall.hidden} of ${wall.total} QR cards hidden so far` }] : []),
-    ...(wall.fastest ? [{ icon: Timer, text: `Fastest finder: ${first(wall.fastest.name)} ${num(wall.fastest.number)} · ${clock(wall.fastest.seconds)}` }] : []),
+    ...(wall.fastest ? [{ icon: Timer, text: `Fastest finder: ${first(wall.fastest.name)} · ${clock(wall.fastest.seconds)}` }] : []),
     { icon: Camera, text: "Stuck? Your Santa can reveal a photo of the spot" },
     { icon: Undo2, text: "Wrong card? Put it back exactly where you found it" },
     { icon: Lightbulb, text: `Hint 2 opens at ${wall.event.hint2_after_min ?? 15} min, hint 3 at ${wall.event.hint3_after_min ?? 30} min` },
@@ -292,7 +292,7 @@ function Spotlight({ r }: { r: Recent }) {
         )}
         <div>
           <p className="flex items-center gap-2 text-lg font-bold uppercase tracking-wider text-berry"><PartyPopper size={22} aria-hidden="true" /> Gift claimed!</p>
-          <p className="font-serif text-5xl font-bold">{first(r.name)} {num(r.number)}</p>
+          <p className="font-serif text-5xl font-bold">{first(r.name)}</p>
           {r.seconds != null && <p className="text-xl text-ink-soft">Found in {clock(r.seconds)}</p>}
         </div>
       </div>
@@ -300,17 +300,17 @@ function Spotlight({ r }: { r: Recent }) {
   );
 }
 
-type Shot = { key: string; name: string; number: number; url: string | null; at: string; seconds: number | null; thanks: string | null };
+type Shot = { key: string; name: string; url: string | null; at: string; seconds: number | null; thanks: string | null };
 type Mode = "checkins" | "gifts";
 
 /** The check-in wall and, once people share unboxing photos, the gift photo wall, taking turns. */
 function PhotoWall({ wall, now }: { wall: WallData; now: number }) {
   const checkins: Shot[] = wall.recent.map((r) => ({
-    key: `c${r.number}-${r.checked_in_at}`, name: r.name, number: r.number, url: checkinPhotoUrl(r.photo),
+    key: `c${r.name}-${r.checked_in_at}`, name: r.name, url: checkinPhotoUrl(r.photo),
     at: r.checked_in_at, seconds: r.seconds, thanks: r.thanks,
   }));
   const gifts: Shot[] = (wall.gift_photos ?? []).map((g) => ({
-    key: `g${g.id}`, name: g.name, number: g.number, url: giftPhotoUrl(g.photo), at: g.created_at, seconds: null, thanks: null,
+    key: `g${g.id}`, name: g.name, url: giftPhotoUrl(g.photo), at: g.created_at, seconds: null, thanks: null,
   }));
   const [mode, setMode] = useState<Mode>("checkins");
   const hasGifts = gifts.length > 0;
@@ -392,7 +392,7 @@ function Slides({ mode, list, onSwitch, now }: { mode: Mode; list: Shot[]; onSwi
           )}
         </div>
         <figcaption className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1 px-1 text-sticky-ink">
-          <span className="font-hand text-5xl leading-none">{first(f.name)} · {num(f.number)}</span>
+          <span className="font-hand text-5xl leading-none">{first(f.name)}</span>
           {gifts && <span className="flex items-center gap-1.5 text-xl font-semibold text-ink-soft"><Gift size={20} aria-hidden="true" /> unboxed!</span>}
           {f.seconds != null && <span className="flex items-center gap-1.5 text-xl font-semibold text-ink-soft"><Clock size={20} aria-hidden="true" /> found in {clock(f.seconds)}</span>}
           {f.thanks && <span className="w-full font-hand text-3xl leading-tight text-berry">&ldquo;{f.thanks}&rdquo;</span>}
@@ -414,7 +414,7 @@ function Slides({ mode, list, onSwitch, now }: { mode: Mode; list: Shot[]; onSwi
                   ) : (
                     <span className="flex aspect-square w-full items-center justify-center rounded bg-pine-light text-cream"><Gift size={28} aria-hidden="true" /></span>
                   )}
-                  <span className="truncate text-center font-hand text-lg leading-none text-sticky-ink">{first(r.name)} · {num(r.number)}</span>
+                  <span className="truncate text-center font-hand text-lg leading-none text-sticky-ink">{first(r.name)}</span>
                 </button>
               </li>
             );
