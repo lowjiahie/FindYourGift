@@ -52,7 +52,7 @@ export function TreeTab({ state, wall, refresh, go }: {
         ))}
       </ol>
       {state.event.phase === "hunting" && (
-        <Button variant="gold" onClick={() => go("gift")}><ScanLine size={18} aria-hidden="true" /> Go find my card</Button>
+        <Button variant="gold" onClick={() => go("gift")}><ScanLine size={18} aria-hidden="true" /> Go find my public QR code</Button>
       )}
       <div className="flex flex-col gap-2 rounded-2xl bg-pine-dark/70 p-4">
         <p className="flex items-center justify-between text-sm">
