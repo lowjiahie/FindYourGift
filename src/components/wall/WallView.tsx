@@ -314,17 +314,18 @@ function PhotoWall({ wall, now }: { wall: WallData; now: number }) {
   }));
   const [mode, setMode] = useState<Mode>("checkins");
   const hasGifts = gifts.length > 0;
+  // Take turns every 45 s once there are unboxing photos; a click switches straight away
+  // and the 45 s start again from there.
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- no gift photos yet: stay on check-ins
-    if (!hasGifts) return setMode("checkins");
-    const t = setInterval(() => setMode((m) => (m === "checkins" ? "gifts" : "checkins")), 45000);
-    return () => clearInterval(t);
-  }, [hasGifts]);
-  return <Slides key={mode} mode={mode} list={mode === "gifts" ? gifts : checkins} both={hasGifts} now={now} />;
+    if (!hasGifts) return;
+    const t = setTimeout(() => setMode((m) => (m === "checkins" ? "gifts" : "checkins")), 45000);
+    return () => clearTimeout(t);
+  }, [hasGifts, mode]);
+  return <Slides key={mode} mode={mode} list={mode === "gifts" ? gifts : checkins} onSwitch={setMode} now={now} />;
 }
 
 /** One big photo at a time, slowly zooming, with the rest as polaroids underneath. New ones jump to the front. */
-function Slides({ mode, list, both, now }: { mode: Mode; list: Shot[]; both: boolean; now: number }) {
+function Slides({ mode, list, onSwitch, now }: { mode: Mode; list: Shot[]; onSwitch: (m: Mode) => void; now: number }) {
   const [idx, setIdx] = useState(0);
   const newest = list[0]?.key ?? "";
   const gifts = mode === "gifts";
@@ -343,12 +344,14 @@ function Slides({ mode, list, both, now }: { mode: Mode; list: Shot[]; both: boo
     <h2 className="flex items-center gap-3 font-serif text-4xl font-bold">
       {gifts ? <Gift size={34} className="text-gold" aria-hidden="true" /> : <Camera size={34} className="text-gold" aria-hidden="true" />}
       {gifts ? "Gift photo wall" : "Check-in wall"}
-      {both && (
-        <span className="flex gap-1.5 font-sans text-base font-semibold" aria-hidden="true">
-          <span className={`rounded-full px-3 py-1 ${!gifts ? "bg-gold text-[#1b140a]" : "bg-cream/10 text-cream/60"}`}>At the tree</span>
-          <span className={`rounded-full px-3 py-1 ${gifts ? "bg-gold text-[#1b140a]" : "bg-cream/10 text-cream/60"}`}>Unboxed</span>
-        </span>
-      )}
+      <span className="flex gap-1.5 font-sans text-base font-semibold" role="group" aria-label="Choose a photo wall">
+        {([["checkins", "At the tree"], ["gifts", "Unboxed"]] as [Mode, string][]).map(([m, label]) => (
+          <button key={m} type="button" aria-pressed={mode === m} onClick={() => onSwitch(m)}
+            className={`min-h-10 rounded-full px-4 py-1 transition-colors ${mode === m ? "bg-gold text-[#1b140a]" : "bg-cream/10 text-cream/70 hover:bg-cream/20"}`}>
+            {label}
+          </button>
+        ))}
+      </span>
       <span className="ml-auto rounded-full bg-cream/10 px-4 py-1 font-sans text-lg font-semibold text-cream/80">{list.length} {list.length === 1 ? "photo" : "photos"}</span>
     </h2>
   );
@@ -359,7 +362,7 @@ function Slides({ mode, list, both, now }: { mode: Mode; list: Shot[]; both: boo
         {heading}
         <div className="flex flex-1 flex-col items-center justify-center gap-5 rounded-[2rem] border-2 border-dashed border-cream/25 p-10 text-center">
           <span className="bob flex h-28 w-28 items-center justify-center rounded-full bg-cream/10 text-gold"><Camera size={56} aria-hidden="true" /></span>
-          <p className="flex items-center gap-2 text-2xl text-cream/75"><Sparkles size={24} className="sparkle text-gold" aria-hidden="true" /> Every claimed gift gets its photo up here.</p>
+          <p className="flex items-center gap-2 text-2xl text-cream/75"><Sparkles size={24} className="sparkle text-gold" aria-hidden="true" /> {gifts ? "Unboxing photos show up here once gifts are opened." : "Every claimed gift gets its photo up here."}</p>
         </div>
       </section>
     );
