@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  CheckCircle2, Dices, Download, Flag, Gift, PartyPopper, Play, Printer, QrCode, RotateCcw, ScanLine, Search, Square, Users, type LucideIcon,
+  CheckCircle2, Dices, Download, Flag, Gift, KeyRound, PartyPopper, Play, Printer, QrCode, RotateCcw, ScanLine, Search, Square, Users, type LucideIcon,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import type { HostRow } from "@/lib/types";
@@ -97,6 +97,11 @@ export function GameControls({ phase, rows, run }: { phase: string; rows: HostRo
       {(phase === "hiding" || phase === "hunting") && (
         <Link href="/host/tags" className="flex min-h-12 items-center justify-center gap-2 rounded-lg border-[1.5px] border-pine font-semibold text-pine hover:bg-pine/5">
           <Printer size={18} aria-hidden="true" /> Print all QR cards
+        </Link>
+      )}
+      {phase !== "setup" && (
+        <Link href="/host/codes" className="flex min-h-12 items-center justify-center gap-2 rounded-lg border-[1.5px] border-pine font-semibold text-pine hover:bg-pine/5">
+          <KeyRound size={18} aria-hidden="true" /> Backup list of private codes
         </Link>
       )}
       {(phase === "hunting" || phase === "ended") && <DownloadAll />}
