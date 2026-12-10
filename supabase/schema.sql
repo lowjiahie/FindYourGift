@@ -56,7 +56,8 @@ create table if not exists public.participants (
   joined_at  timestamptz,
   created_at timestamptz not null default now()
 );
--- What this player would like to receive. Only their Santa is shown it.
+-- What this player would like to receive. Their Santa sees it next to their number;
+-- everyone else reads it on the wish tree, with no name or number.
 alter table public.participants add column if not exists wish text;
 -- Set once the player has watched their draw animation, so it plays only once.
 alter table public.participants add column if not exists draw_seen_at timestamptz;
@@ -281,6 +282,23 @@ begin
   if not found then raise exception 'You are not on the guest list'; end if;
 end $$;
 
+-- The wish tree: every player's wish, for everyone in the game.
+-- Never a name, number or participant id. `id` is a per-viewer hash, and the order is a
+-- per-viewer shuffle that stays put between refreshes, so neither says whose wish it is.
+create or replace function public.wish_tree() returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := current_pid(); salt text;
+begin
+  if me is null then raise exception 'You are not on the guest list'; end if;
+  if (select phase from event where id = 1) = 'setup' then return '[]'::jsonb; end if;
+  salt := (select secret from event_secret where id = 1) || me::text;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object('id', x.h, 'wish', x.wish, 'mine', x.mine) order by x.h)
+      from (select md5(salt || p.id::text) as h, p.wish, p.id = me as mine
+              from participants p
+             where p.wish is not null and p.number is not null) x), '[]'::jsonb);
+end $$;
+
 drop function if exists public.save_hide(text, text, text, text);
 
 -- The Santa's clues for their hunter. A draft may be incomplete; submitting means
@@ -460,6 +478,8 @@ begin
     'hidden', (select count(*) from assignments where hidden_at is not null),
     'found', (select count(*) from assignments where found_at is not null),
     'checked_in', (select count(*) from assignments where checked_in_at is not null),
+    -- Santas tick "gift under the tree" themselves; the wish tree shows how many have.
+    'at_tree', (select count(*) from assignments where 'at_tree' = any(tasks)),
     'recent', coalesce((
       select jsonb_agg(x order by x.checked_in_at desc) from (
         -- Names only, never numbers: a Santa knows their hunter's number, so name + number
@@ -831,7 +851,7 @@ revoke all on public.assignments, public.admins, public.event_secret, public.gif
 
 revoke execute on all functions in schema public from public, anon;
 grant execute on function
-  public.my_state(), public.join_game(), public.save_wish(text), public.save_clues(text, text, text, text, boolean),
+  public.my_state(), public.join_game(), public.save_wish(text), public.wish_tree(), public.save_clues(text, text, text, text, boolean),
   public.santa_unlock_next(), public.my_hint_photo(), public.mark_draw_seen(), public.set_task(text, boolean),
   public.send_message(text, text), public.nudge_santa(), public.confirm_found(text),
   public.check_in(text, text), public.send_thanks(text), public.wall_data(),

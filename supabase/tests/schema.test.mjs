@@ -131,6 +131,22 @@ for (const p of ["p1", "p3", "p4", "p5"]) {
 }
 await expectErr("stranger cannot save a wish", as("stranger@x.com", "select save_wish('x')"));
 
+// wish tree: every wish, never who wrote it
+await as("p3@x.com", "select save_wish('a plant')");
+const tree1 = (await as("p1@x.com", "select wish_tree() t"))[0].t;
+check("tree shows every written wish", tree1.map((w) => w.wish).sort().join() === "a plant,warm socks");
+check("tree items carry no name, number or participant id", tree1.every((w) => Object.keys(w).sort().join() === "id,mine,wish")
+  && !JSON.stringify(tree1).match(/P (One|Two|Three|Four|Five)|@x\.com/));
+const pids = (await db.query("select id::text from participants")).rows.map((r) => r.id);
+check("tree ids are not participant ids", tree1.every((w) => !pids.includes(w.id)));
+const tree2 = (await as("p2@x.com", "select wish_tree() t"))[0].t;
+check("only the writer sees their wish marked as theirs", tree1.every((w) => !w.mine) && tree2.filter((w) => w.mine).map((w) => w.wish).join() === "warm socks");
+check("tree ids differ per viewer", tree1.every((w) => !tree2.some((v) => v.id === w.id)));
+check("tree order is stable between reads", JSON.stringify((await as("p1@x.com", "select wish_tree() t"))[0].t) === JSON.stringify(tree1));
+await as("p3@x.com", "select save_wish('')");
+check("a cleared wish leaves the tree", (await as("p1@x.com", "select wish_tree() t"))[0].t.length === 1);
+await expectErr("stranger cannot read the wish tree", as("stranger@x.com", "select wish_tree()"));
+
 // late joiner during hiding
 await as("host@x.com", `insert into participants(name,email) values ('Late','late@x.com')`);
 const lateId = (await db.query("select id from participants where email='late@x.com'")).rows[0].id;
@@ -147,7 +163,9 @@ check("loop of 6 after late insert", steps === 6);
 await as("p2@x.com", "select set_task('bought', true)");
 await as("p2@x.com", "select set_task('bought', true)");
 await as("p2@x.com", "select set_task('at_tree', true)");
+check("wall counts gifts under the tree", (await as("p1@x.com", "select wall_data() w"))[0].w.at_tree === 1);
 await as("p2@x.com", "select set_task('at_tree', false)");
+check("untick takes it off the count", (await as("p1@x.com", "select wall_data() w"))[0].w.at_tree === 0);
 check("ticks are stored once and can be undone", JSON.stringify((await as("p2@x.com", "select my_state() s"))[0].s.santa.tasks) === '["bought"]');
 check("host sees each Santa's ticks and wish", (await as("host@x.com", "select host_overview() o"))[0].o.some((r) => r.email === "p2@x.com" && r.tasks.includes("bought") && r.has_wish === true));
 await expectErr("unknown step refused", as("p2@x.com", "select set_task('hacked', true)"));

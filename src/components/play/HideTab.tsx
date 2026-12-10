@@ -34,11 +34,11 @@ export function HideTab({ state, now, refresh, onSeen }: {
       <header className="flex items-center gap-4">
         <span className="bob flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-2xl bg-berry shadow-lg">
           <span className="text-[10px] font-bold uppercase tracking-widest text-white/80">For</span>
-          <span className="font-serif text-3xl font-bold leading-none text-white">{R}</span>
+          <span className="secret font-serif text-3xl font-bold leading-none text-white">{R}</span>
         </span>
         <div className="min-w-0">
           <p className="flex items-center gap-1.5 text-sm text-gold"><EyeOff size={15} aria-hidden="true" /> They never see your name</p>
-          <h1 className="font-serif text-3xl font-bold leading-tight">{submitted ? `Help ${R} find it` : "Your Santa job"}</h1>
+          <h1 className="font-serif text-3xl font-bold leading-tight">{submitted ? <>Help <span className="secret">{R}</span> find it</> : "Your Santa job"}</h1>
         </div>
       </header>
 
@@ -46,7 +46,7 @@ export function HideTab({ state, now, refresh, onSeen }: {
         <span className="absolute left-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-berry/80 text-white">
           <Heart size={16} className="fill-white" aria-hidden="true" />
         </span>
-        <p className="text-[13px] font-semibold text-gold">{R} wishes for…</p>
+        <p className="text-[13px] font-semibold text-gold"><span className="secret">{R}</span> wishes for…</p>
         <p className="mt-0.5 whitespace-pre-wrap break-words font-hand text-2xl leading-tight">
           {santa.recipient_wish ?? (phase === "hiding" ? "No wish yet. Check back before you shop!" : "No wish. Surprise them!")}
         </p>
@@ -77,7 +77,7 @@ export function HideTab({ state, now, refresh, onSeen }: {
 
       {(phase === "hunting" || phase === "ended") && (
         <section className="flex flex-col gap-3">
-          <h2 className="flex items-center gap-2 text-base font-bold"><MessageCircle size={18} className="text-gold" aria-hidden="true" /> Chat with {R}</h2>
+          <h2 className="flex items-center gap-2 text-base font-bold"><MessageCircle size={18} className="text-gold" aria-hidden="true" /> Chat with <span className="secret">{R}</span></h2>
           <p className="-mt-2 text-[13px] text-cream/70">You&apos;re &quot;Secret Santa&quot; to them. Tap Hot / Warm / Cold for quick clues.</p>
           <Chat threadId={santa.thread_id} as="santa" otherLabel={`Hunter ${R}`} meLabel="You · as Secret Santa"
             enabled={phase === "hunting"} disabledText="Chat is closed." onSeen={onSeen} />
@@ -94,7 +94,7 @@ function Codes({ santa, R }: { santa: NonNullable<MyState["santa"]>; R: string }
       <div className="grid grid-cols-2 gap-3">
         <figure className="flex flex-col items-center gap-2">
           <div className="sway flex w-full max-w-[140px] flex-col items-center gap-0.5 rounded-lg border-2 border-dashed border-berry bg-white px-2 py-2.5 text-ink shadow-lg">
-            <span className="font-serif text-xl font-bold leading-none text-pine">{R}</span>
+            <span className="secret font-serif text-xl font-bold leading-none text-pine">{R}</span>
             <QrCode size={44} strokeWidth={1.4} aria-hidden="true" />
             <span className="font-mono text-[12px] font-bold">{santa.tag_code}</span>
           </div>
@@ -132,7 +132,7 @@ function HunterCard({ state, now, refresh }: { state: MyState; now: number; refr
   return (
     <section className="flex flex-col gap-4 rounded-2xl bg-pine-dark/70 p-4" aria-label={`Hunter ${R}`}>
       <div className="flex items-center justify-between gap-3">
-        <p className="font-bold">Hunter {R}</p>
+        <p className="font-bold">Hunter <span className="secret">{R}</span></p>
         {phase === "hunting" && !s.found_at ? (
           <span className="inline-flex items-center gap-1.5 text-sm font-semibold tabular-nums text-cream/80">
             <span className="live-dot h-2 w-2 rounded-full bg-berry" aria-hidden="true" /> {clock((now - start) / 1000)}
@@ -245,7 +245,7 @@ function HideForm({ state, refresh, onSaved, onCancel }: { state: MyState; refre
     <form onSubmit={(e) => { e.preventDefault(); save(true); }} className="flex flex-col gap-6">
       <div className="flex flex-col gap-2.5 rounded-2xl bg-pine-dark/70 p-4">
         <div className="flex items-baseline justify-between">
-          <p className="font-bold">Clues for {R}</p>
+          <p className="font-bold">Clues for <span className="secret">{R}</span></p>
           <span className="text-sm font-semibold tabular-nums text-gold">{ready} / 4 ready</span>
         </div>
         <div className="h-2 overflow-hidden rounded-full bg-cream/10">

@@ -42,7 +42,7 @@ export default function GuidePage() {
       <Chapter id="before" n={1} title="After the draw" when="Weeks before the party">
         <Step n={1} title="Get your two numbers" line="Only numbers. Never names." art={<NumbersArt />}
           chips={[[Dices, "You are #02"], [Gift, "You buy for #05"]]} />
-        <Step n={2} title="Write your wish" line="Your Santa reads it, nobody else." art={<WishArt />}
+        <Step n={2} title="Write your wish" line="Your Santa reads it next to your number. Everyone else sees it on the wish tree, with no name or number." art={<WishArt />}
           chips={[[Heart, "Ideas, not your name"], [Clock, "Editable until the hunt"]]} />
         <Step n={3} title="Collect your public QR code and a sticker" line="Pick up the public QR code marked with the number you buy for, plus a sticker to write your private code on." art={<CardArt />}
           chips={[[QrCode, "Printed by the host"], [StickyNote, "Sticker for the private code"]]} />
@@ -198,7 +198,7 @@ function WishArt() {
       <Heart size={26} className="bob absolute -right-3 -top-3 fill-berry text-berry" />
       <span className="flex items-center gap-1.5 text-xs font-bold text-berry">My gift wish</span>
       <span className="appear text-sm">A cosy mug and dark chocolate</span>
-      <span className="flex items-center gap-1 text-[11px] text-ink-soft"><Lock size={11} /> Only your Santa sees this</span>
+      <span className="flex items-center gap-1 text-[11px] text-ink-soft"><TreePine size={11} /> On the wish tree, no name</span>
     </span>
   );
 }

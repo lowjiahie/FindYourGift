@@ -3,9 +3,12 @@
 import { useState } from "react";
 import { errorText, supabase } from "@/lib/supabase";
 import { Button, Notice } from "@/components/ui";
-import { Heart, Lock } from "lucide-react";
+import { Heart, TreePine } from "lucide-react";
 
-/** What I'd like to receive. Only my Secret Santa sees it, next to my number. */
+/**
+ * What I'd like to receive. My Secret Santa sees it next to my number;
+ * everyone else reads it on the wish tree, with no name or number.
+ */
 export function WishCard({ wish, open, refresh }: { wish: string | null; open: boolean; refresh: () => Promise<void> }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -32,12 +35,12 @@ export function WishCard({ wish, open, refresh }: { wish: string | null; open: b
       <h2 id="my-wish" className="flex scroll-mt-24 items-center gap-2 font-bold">
         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-berry/80 text-white"><Heart size={16} className={wish ? "fill-white" : "bob"} aria-hidden="true" /></span>
         My gift wish
-        <span className="ml-auto flex items-center gap-1 text-[12px] font-semibold text-cream/55"><Lock size={12} aria-hidden="true" /> Only your Santa</span>
+        <span className="ml-auto flex items-center gap-1 text-[12px] font-semibold text-cream/55"><TreePine size={12} aria-hidden="true" /> On the wish tree</span>
       </h2>
       {showForm ? (
         <form onSubmit={save} className="flex flex-col gap-2.5">
           <label htmlFor="wish" className="text-[13px] text-cream/70">
-            Ideas, not your name. You can change it until the hunt starts.
+            Everyone reads it on the wish tree, with no name or number. Ideas only, not your name. You can change it until the hunt starts.
           </label>
           <textarea id="wish" rows={3} maxLength={300} value={draft} onChange={(e) => setDraft(e.target.value)}
             placeholder="e.g. A cosy mug, dark chocolate, anything with cats"

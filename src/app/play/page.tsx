@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { rememberPendingQuery, takePendingQuery, useSession } from "@/lib/useAuth";
 import { useGame, useNow } from "@/lib/useGame";
@@ -13,7 +13,7 @@ import { HideTab } from "@/components/play/HideTab";
 import { TreeTab } from "@/components/play/TreeTab";
 import { DrawReveal } from "@/components/play/DrawReveal";
 import type { Tab } from "@/lib/types";
-import { Check } from "lucide-react";
+import { Check, Eye, EyeOff } from "lucide-react";
 import { Lights } from "@/components/Festive";
 import { stepsDone } from "@/lib/steps";
 import { playerChecklist } from "@/lib/checklist";
@@ -30,6 +30,7 @@ export default function PlayPage() {
   const [tab, setTab] = useState<Tab>("home");
   const [deep, setDeep] = useState<{ t?: string; c?: string }>({});
   const [showReveal, setShowReveal] = useState(false);
+  const privacy = usePrivacyEye();
 
   // Signed out → login, but remember a scanned QR so it still works afterwards.
   useEffect(() => {
@@ -134,29 +135,44 @@ export default function PlayPage() {
   };
 
   return (
-    <div className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col">
+    <div className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col"
+      data-hide-numbers={privacy.hidden} data-peeking={privacy.peeking} {...privacy.peekHandlers}>
       <Snow />
       <header className="sticky top-0 z-20 flex min-h-15 flex-wrap items-center justify-between gap-2 border-b border-cream/10 bg-pine/95 px-5 py-3 backdrop-blur">
         <span className="min-w-0 truncate font-serif text-xl font-bold">{state.event.name}</span>
         {state.me?.number != null && (
+          <div className="flex items-center gap-2">
           <p className="flex items-center gap-1.5" aria-label={`You are ${num(state.me.number)}${state.santa ? `, you buy for ${num(state.santa.recipient_number)}` : ""}`}>
             <span className="flex items-baseline gap-1 rounded-lg bg-pine-light/70 px-2 py-1">
-              <strong className="font-serif text-lg leading-none text-gold">{num(state.me.number)}</strong>
+              <strong className="secret font-serif text-lg leading-none text-gold">{num(state.me.number)}</strong>
               <span className="text-[10px] font-bold uppercase tracking-wider text-white/75">You are</span>
             </span>
             {state.santa && (
               <>
                 <span aria-hidden="true" className="text-cream/50">→</span>
                 <span className="flex items-baseline gap-1 rounded-lg bg-berry px-2 py-1">
-                  <strong className="font-serif text-lg leading-none text-white">{num(state.santa.recipient_number)}</strong>
+                  <strong className="secret font-serif text-lg leading-none text-white">{num(state.santa.recipient_number)}</strong>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-white/80">You buy for</span>
                 </span>
               </>
             )}
           </p>
+          <button type="button" onClick={privacy.toggle} aria-pressed={privacy.hidden}
+            aria-label={privacy.hidden ? "Show my numbers" : "Hide my numbers"}
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition-colors ${privacy.hidden ? "border-cream bg-cream text-pine" : "border-cream/30 hover:bg-cream/10"}`}>
+            {privacy.hidden ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
+          </button>
+          </div>
         )}
       </header>
       <Lights />
+      {privacy.toast && (
+        <p role="status" className="toast-in fixed left-1/2 top-20 z-40 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-cream px-4 py-2 text-[13px] font-semibold text-ink shadow-xl">
+          {privacy.hidden
+            ? <><EyeOff size={15} aria-hidden="true" /> Numbers hidden · hold one to peek</>
+            : <><Eye size={15} aria-hidden="true" /> Numbers showing</>}
+        </p>
+      )}
 
       {/* no z-index here: it would trap bottom sheets underneath the nav bar */}
       <main className="relative flex flex-1 flex-col gap-5 px-5 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-5">
@@ -170,10 +186,10 @@ export default function PlayPage() {
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 mx-auto flex h-[calc(76px+env(safe-area-inset-bottom))] max-w-md border-t border-cream/10 bg-pine-dark px-1.5 pb-[calc(8px+env(safe-area-inset-bottom))]">
         {([
           ["home", "Home", "home"],
-          ["hide", state.santa ? `Hide for ${num(state.santa.recipient_number)}` : "Hide", "gift"],
+          ["hide", state.santa ? <>Hide for <span className="secret">{num(state.santa.recipient_number)}</span></> : "Hide", "gift"],
           ["gift", "Find Mine", "search"],
           ["tree", "Tree", "tree"],
-        ] as [Tab, string, "home" | "search" | "gift" | "tree"][]).map(([id, label, icon], i) => (
+        ] as [Tab, React.ReactNode, "home" | "search" | "gift" | "tree"][]).map(([id, label, icon], i) => (
           <button key={id} onClick={() => go(id)} aria-current={tab === id ? "page" : undefined}
             className={`relative flex flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold ${tab === id ? "text-gold" : "text-cream/70"}`}>
             {dots[id] && <span className="absolute right-[calc(50%-18px)] top-2.5 h-2.5 w-2.5 rounded-full border-2 border-pine-dark bg-berry" aria-label="needs attention" />}
@@ -200,4 +216,56 @@ export default function PlayPage() {
       )}
     </div>
   );
+}
+
+/**
+ * Privacy eye: blur every number marked `.secret` so nobody reads them over your shoulder.
+ * The choice is remembered on this phone. Holding a blurred number shows them all until you let go.
+ */
+function usePrivacyEye() {
+  const [hidden, setHidden] = useState(false);
+  const [peeking, setPeeking] = useState(false);
+  const [toast, setToast] = useState(false);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from localStorage
+    try { setHidden(localStorage.getItem("fyg-hide-numbers") === "1"); } catch { /* ignore */ }
+  }, []);
+
+  useEffect(() => {
+    if (!peeking) return;
+    const stop = () => setPeeking(false);
+    window.addEventListener("pointerup", stop);
+    window.addEventListener("pointercancel", stop);
+    window.addEventListener("blur", stop);
+    return () => {
+      window.removeEventListener("pointerup", stop);
+      window.removeEventListener("pointercancel", stop);
+      window.removeEventListener("blur", stop);
+    };
+  }, [peeking]);
+
+  useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
+
+  const toggle = () => {
+    const next = !hidden;
+    setHidden(next);
+    try { localStorage.setItem("fyg-hide-numbers", next ? "1" : "0"); } catch { /* ignore */ }
+    setToast(true);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(false), 1800);
+  };
+
+  const peekHandlers = {
+    onPointerDown: (e: React.PointerEvent) => {
+      if (hidden && (e.target as HTMLElement).closest(".secret")) setPeeking(true);
+    },
+    // Holding a number would otherwise open the copy / look-up menu on phones.
+    onContextMenu: (e: React.MouseEvent) => {
+      if (hidden && (e.target as HTMLElement).closest(".secret")) e.preventDefault();
+    },
+  };
+
+  return { hidden, peeking, toast, toggle, peekHandlers };
 }

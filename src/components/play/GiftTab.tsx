@@ -45,7 +45,7 @@ export function GiftTab({ state, now, go, refresh, initialCode, onSeen }: {
         <h1 className="font-serif text-3xl font-bold">Your riddle is sealed</h1>
         <p className="flex flex-wrap justify-center gap-2">
           <Chip icon={Clock}>Opens when the hunt starts</Chip>
-          <Chip icon={QrCode}>Find card {N}</Chip>
+          <Chip icon={QrCode}>Find card <span className="secret">{N}</span></Chip>
         </p>
         <p className={`pop flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ${hunter.santa_ready ? "bg-gold/20 text-gold" : "bg-cream/10 text-cream/80"}`}>
           {hunter.santa_ready
@@ -69,7 +69,7 @@ export function GiftTab({ state, now, go, refresh, initialCode, onSeen }: {
       <header className="flex items-center gap-4">
         <span className={`flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-2xl shadow-lg ${hunter.found_at ? "bg-gold text-[#1b140a]" : "bob bg-pine-light text-gold"}`}>
           <QrCode size={22} aria-hidden="true" />
-          <span className="font-serif text-2xl font-bold leading-none">{N}</span>
+          <span className="secret font-serif text-2xl font-bold leading-none">{N}</span>
         </span>
         <div className="min-w-0 flex-1">
           <h1 className="font-serif text-3xl font-bold leading-tight">{hunter.found_at ? "QR code found!" : phase === "ended" ? "Hunt is over" : "Find your QR code"}</h1>

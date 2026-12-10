@@ -67,6 +67,8 @@ export type WallData = {
   hidden: number;
   found: number;
   checked_in: number;
+  /** Gifts their Santa has ticked as under the tree. */
+  at_tree?: number;
   recent: { name: string; mine: boolean; checked_in_at: string; photo: string | null; thanks: string | null; seconds: number | null }[];
   fastest: { name: string; seconds: number } | null;
   most_clues: { hunter_number: number; count: number } | null;
@@ -97,4 +99,7 @@ export type HostRow = {
   checked_in_at: string | null;
   checkin_photo: string | null;
 };
+/** One wish on the wish tree. `id` is a per-viewer hash, never a participant id. */
+export type TreeWish = { id: string; wish: string; mine: boolean };
+
 export type Tab = "home" | "gift" | "hide" | "tree";

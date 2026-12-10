@@ -8,6 +8,7 @@ import { checkinPhotoUrl, errorText, giftPhotoUrl, supabase } from "@/lib/supaba
 import { PhotoViewer } from "@/components/PhotoViewer";
 import { Celebrate } from "@/components/Festive";
 import { PrivateCode } from "./GiftTab";
+import { WishTree } from "./WishTree";
 import type { MyState, Tab, WallData } from "@/lib/types";
 import { Button, Field, Notice } from "@/components/ui";
 
@@ -23,6 +24,7 @@ export function TreeTab({ state, wall, refresh, go }: {
       <p className="flex items-center justify-center gap-2 rounded-full bg-cream/10 px-4 py-2 text-sm font-semibold">
         <Lock size={16} aria-hidden="true" /> Check-in is closed. Ask the host if you need help.
       </p>
+      <WishTree wall={wall} />
       <PhotoGrid wall={wall} eventName={state.event.name} />
     </>
   );
@@ -63,6 +65,7 @@ export function TreeTab({ state, wall, refresh, go }: {
           <div className="h-full rounded-full bg-gold transition-all duration-700" style={{ width: total ? `${(claimed / total) * 100}%` : "0%" }} />
         </div>
       </div>
+      {state.event.phase !== "setup" && <WishTree wall={wall} />}
       <PhotoGrid wall={wall} eventName={state.event.name} />
     </>
   );
@@ -130,7 +133,7 @@ function CheckIn({ refresh, myNumber, privateCode }: { refresh: () => Promise<vo
       <header className="flex items-center gap-4">
         <span className="bob flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gold text-[#1b140a] shadow-lg"><TreePine size={32} aria-hidden="true" /></span>
         <div>
-          <p className="text-sm font-semibold text-gold">Claim gift {num(myNumber)}</p>
+          <p className="text-sm font-semibold text-gold">Claim gift <span className="secret">{num(myNumber)}</span></p>
           <h1 className="font-serif text-3xl font-bold leading-tight">Check in at the tree</h1>
         </div>
       </header>
@@ -208,7 +211,7 @@ function Done({ state, wall, refresh, go }: { state: MyState; wall: WallData | n
       {fresh && <Celebrate />}
       <div className="pop flex flex-col items-center gap-3 pt-2 text-center">
         <span className="glow flex h-20 w-20 items-center justify-center rounded-full bg-berry text-white shadow-lg"><Check size={40} strokeWidth={2.5} aria-hidden="true" /></span>
-        <h1 className="font-serif text-3xl font-bold">Gift {N} is yours!</h1>
+        <h1 className="font-serif text-3xl font-bold">Gift <span className="secret">{N}</span> is yours!</h1>
         <p className="flex flex-wrap justify-center gap-2 text-sm">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-cream/10 px-3 py-1.5 font-semibold"><Camera size={14} className="text-gold" aria-hidden="true" /> On the photo wall</span>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-cream/10 px-3 py-1.5 font-semibold"><Lock size={14} className="text-gold" aria-hidden="true" /> Sender stays secret</span>
@@ -232,9 +235,10 @@ function Done({ state, wall, refresh, go }: { state: MyState; wall: WallData | n
         </form>
       )}
       {state.santa && !state.santa.checked_in_at && (
-        <Button variant="ghost" onClick={() => go("hide")}>Check on Hunter {num(state.santa.recipient_number)} <ArrowRight size={18} aria-hidden="true" /></Button>
+        <Button variant="ghost" onClick={() => go("hide")}>Check on Hunter <span className="secret">{num(state.santa.recipient_number)}</span> <ArrowRight size={18} aria-hidden="true" /></Button>
       )}
       <UnboxPhotos wall={wall} refresh={refresh} />
+      <WishTree wall={wall} />
       <PhotoGrid wall={wall} eventName={state.event.name} />
     </>
   );
