@@ -13,7 +13,7 @@ import { downloadFile } from "@/components/PhotoViewer";
 import { Button, Notice, Spinner } from "@/components/ui";
 
 type Tag = { number: number; tag_code: string; private_code: string };
-type Line = { number: number; name: string; tag_code: string; private_code: string; claimed: boolean; is_me: boolean };
+type Line = { number: number; name: string; tag_code: string; private_code: string; claimed: boolean };
 
 /**
  * Backup list for when the app is down: each player's name and number with the private
@@ -25,7 +25,6 @@ export default function BackupCodesPage() {
   const session = useSession();
   const [lines, setLines] = useState<Line[] | null>(null);
   const [eventName, setEventName] = useState("");
-  const [showMine, setShowMine] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [when, setWhen] = useState("");
@@ -39,7 +38,7 @@ export default function BackupCodesPage() {
       const byNumber = new Map((o.data as HostRow[]).filter((r) => r.number != null).map((r) => [r.number!, r]));
       setLines((t.data as Tag[]).map((tag) => {
         const r = byNumber.get(tag.number);
-        return { ...tag, name: r?.name ?? "", claimed: !!r?.checked_in_at, is_me: !!r?.is_me };
+        return { ...tag, name: r?.name ?? "", claimed: !!r?.checked_in_at };
       }));
       setEventName(e.data?.name ?? "");
       setWhen(new Date().toLocaleString());
@@ -49,15 +48,12 @@ export default function BackupCodesPage() {
   if (err) return <main className="mx-auto flex max-w-md flex-col gap-4 p-6"><Notice tone="error">{err}</Notice><Link href="/host" className="text-gold underline">Back to host dashboard</Link></main>;
   if (!lines) return <Spinner />;
 
-  const hasMe = lines.some((l) => l.is_me);
-  const code = (l: Line) => (l.is_me && !showMine ? "(hidden: your own)" : l.private_code);
-
   async function exportExcel() {
     setBusy(true);
     try {
       const rows = [
         ["Number", "Name", "Private code (on the gift)", "Public code (QR card)", "Claimed"],
-        ...lines!.map((l) => [num(l.number), l.name, code(l), l.is_me && !showMine ? "" : l.tag_code, l.claimed ? "Yes" : ""]),
+        ...lines!.map((l) => [num(l.number), l.name, l.private_code, l.tag_code, l.claimed ? "Yes" : ""]),
       ];
       const safe = (eventName || "event").replace(/[^\w-]+/g, "-");
       await downloadFile(await xlsxBlob("Private codes", rows, [10, 28, 28, 24, 10]), `${safe}-private-codes.xlsx`);
@@ -83,12 +79,6 @@ export default function BackupCodesPage() {
               If the app goes down, use this list at the tree: find the person&apos;s name, read their private code, and hand them the gift with that code on its sticky note.
             </p>
             <p className="text-sm text-cream/70">It shows who receives each gift, never who their Santa is. Keep it private: anyone holding it can claim any gift. Save a copy before the event.</p>
-            {hasMe && (
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={showMine} onChange={(e) => setShowMine(e.target.checked)} className="h-5 w-5 shrink-0" />
-                Show my own codes too (spoils your own gift)
-              </label>
-            )}
             <div className="grid grid-cols-2 gap-2">
               <Button variant="gold" onClick={() => window.print()}><Printer size={18} aria-hidden="true" /> Print / PDF</Button>
               <Button variant="line" onClick={exportExcel} disabled={busy}><Download size={18} aria-hidden="true" /> {busy ? "Making…" : "Excel"}</Button>
@@ -122,8 +112,8 @@ export default function BackupCodesPage() {
                 <tr key={l.tag_code} className="break-inside-avoid border-b border-ink/15">
                   <td className="py-1.5 pr-3 font-serif font-bold text-pine">{num(l.number)}</td>
                   <td className="py-1.5 pr-3">{l.name}</td>
-                  <td className={`py-1.5 pr-3 font-mono font-bold tracking-wider ${l.is_me && !showMine ? "text-[9pt] font-normal italic text-ink-soft" : "text-[13pt]"}`}>{code(l)}</td>
-                  <td className="py-1.5 pr-3 font-mono text-[9pt] text-ink-soft">{l.is_me && !showMine ? "" : l.tag_code}</td>
+                  <td className="py-1.5 pr-3 font-mono text-[13pt] font-bold tracking-wider">{l.private_code}</td>
+                  <td className="py-1.5 pr-3 font-mono text-[9pt] text-ink-soft">{l.tag_code}</td>
                   <td className="py-1.5">{l.claimed ? "✓" : "☐"}</td>
                 </tr>
               ))}
