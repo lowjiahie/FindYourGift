@@ -303,6 +303,10 @@ function HideForm({ state, refresh, onSaved, onCancel }: { state: MyState; refre
           <span>{photo ? "Retake" : santa.has_spot_photo ? "Photo saved · tap to replace" : "Take the photo"}</span>
           <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
         </label>
+        <label className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-cream/30 px-4 py-2.5 text-sm font-semibold hover:bg-cream/5 focus-within:ring-2 focus-within:ring-gold">
+          <ImageIcon size={18} className="text-gold" aria-hidden="true" /> Choose from gallery
+          <input type="file" accept="image/*" className="sr-only" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
+        </label>
       </section>
 
       {err && <Notice tone="error">{err}</Notice>}

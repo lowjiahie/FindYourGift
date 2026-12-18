@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, Camera, Check, Gift, Heart, KeyRound, Lock, QrCode, ScanLine, Send, Sparkles, StickyNote, TreePine } from "lucide-react";
+import { ArrowRight, Camera, Check, Gift, Heart, ImageIcon, KeyRound, Lock, QrCode, ScanLine, Send, Sparkles, StickyNote, TreePine } from "lucide-react";
 import { num } from "@/lib/format";
 import { compressImage } from "@/lib/image";
 import { checkinPhotoUrl, errorText, giftPhotoUrl, supabase } from "@/lib/supabase";
@@ -164,6 +164,10 @@ function CheckIn({ refresh, myNumber, privateCode }: { refresh: () => Promise<vo
           )}
           <span>{photo ? "Retake" : "You, the gift, the tree"}</span>
           <input type="file" accept="image/*" capture="user" className="sr-only" onChange={(e) => pick(e.target.files?.[0] ?? null)} />
+        </label>
+        <label className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-cream/30 px-4 py-2.5 text-sm font-semibold hover:bg-cream/5 focus-within:ring-2 focus-within:ring-gold">
+          <ImageIcon size={18} className="text-gold" aria-hidden="true" /> Choose from gallery
+          <input type="file" accept="image/*" className="sr-only" onChange={(e) => pick(e.target.files?.[0] ?? null)} />
         </label>
         <p className="text-center text-[12px] text-cream/60">It goes on the big screen. No camera? You can skip it.</p>
       </Step>
