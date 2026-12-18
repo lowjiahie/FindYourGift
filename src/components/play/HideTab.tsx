@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ChangeEvent } from "react";
 import Link from "next/link";
 import {
-  Camera, Check, Clock, EyeOff, Gift, Heart, Hourglass, ImageIcon, LifeBuoy, Lightbulb, MapPin, MessageCircle, Pencil, Printer,
-  QrCode, Send, Sparkles, StickyNote, TreePine,
+  Camera, Check, Clock, EyeOff, Gift, Heart, Hourglass, ImageIcon, LifeBuoy, Lightbulb, MapPin, Maximize2, MessageCircle, Pencil, Printer,
+  QrCode, Send, Sparkles, StickyNote, TreePine, X,
 } from "lucide-react";
 import { clock, num } from "@/lib/format";
 import { compressImage } from "@/lib/image";
 import { errorText, supabase } from "@/lib/supabase";
+import { useAuthedPhoto } from "@/lib/useAuthedPhoto";
 import type { MyState } from "@/lib/types";
 import { Chat } from "@/components/Chat";
 import { Button, Field, Notice } from "@/components/ui";
@@ -65,6 +66,7 @@ export function HideTab({ state, now, refresh, onSeen }: {
               <p className="font-hand text-2xl leading-tight">{santa.note}</p>
             </div>
           </section>
+          {santa.has_spot_photo && <SavedSpotPhoto />}
           {canEdit && <Button variant="ghost" onClick={() => setEditing(true)}><Pencil size={17} aria-hidden="true" /> Edit clues</Button>}
           {santa.thanks && (
             <div className="pop flex items-start gap-3 rounded-2xl bg-gold/15 p-4">
@@ -82,6 +84,60 @@ export function HideTab({ state, now, refresh, onSeen }: {
           <Chat threadId={santa.thread_id} as="santa" otherLabel={`Hunter ${R}`} meLabel="You · as Secret Santa"
             enabled={phase === "hunting"} disabledText="Chat is closed." onSeen={onSeen} />
         </section>
+      )}
+    </>
+  );
+}
+
+const smallPick = "flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-cream/30 px-4 py-2.5 text-sm font-semibold hover:bg-cream/5 focus-within:ring-2 focus-within:ring-gold";
+
+/** My saved hiding-spot photo, loaded from the private bucket. */
+function SavedSpotPhoto() {
+  const { src, failed } = useAuthedPhoto("/api/my-spot-photo");
+  if (failed) return null;
+  return (
+    <section className="flex flex-col gap-2">
+      <p className="flex items-center gap-1.5 text-[13px] font-semibold text-cream/70"><Camera size={15} aria-hidden="true" /> Your hiding-spot photo</p>
+      <SpotPhoto src={src} label="Saved photo" />
+    </section>
+  );
+}
+
+/** A thumbnail of the hiding-spot photo; tap to see it full screen. */
+function SpotPhoto({ src, label }: { src: string | null; label: string }) {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  if (!src) {
+    return <div className="flex h-40 items-center justify-center rounded-2xl bg-cream/5 text-[13px] text-cream/60" role="status">Loading photo…</div>;
+  }
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} aria-label={`View ${label.toLowerCase()} full screen`}
+        className="group relative overflow-hidden rounded-2xl border border-cream/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+        {/* eslint-disable-next-line @next/next/no-img-element -- private photo blob */}
+        <img src={src} alt="Your hiding-spot photo" className="pop max-h-56 w-full object-cover transition-transform group-hover:scale-[1.02]" />
+        <span className="absolute left-2 top-2 rounded-full bg-pine-dark/85 px-2.5 py-1 text-[12px] font-semibold">{label}</span>
+        <span className="absolute bottom-2 right-2 inline-flex items-center gap-1.5 rounded-full bg-gold px-3 py-1.5 text-[13px] font-bold text-[#1b140a]">
+          <Maximize2 size={14} aria-hidden="true" /> View
+        </span>
+      </button>
+      {open && (
+        <div role="dialog" aria-modal="true" aria-label="Hiding-spot photo" onClick={() => setOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4">
+          {/* eslint-disable-next-line @next/next/no-img-element -- private photo blob */}
+          <img src={src} alt="Your hiding-spot photo" className="max-h-full max-w-full rounded-xl object-contain" onClick={(e) => e.stopPropagation()} />
+          <button type="button" autoFocus onClick={() => setOpen(false)} aria-label="Close"
+            className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-cream/15 text-cream hover:bg-cream/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+            <X size={22} aria-hidden="true" />
+          </button>
+        </div>
       )}
     </>
   );
@@ -194,6 +250,13 @@ function HideForm({ state, refresh, onSaved, onCancel }: { state: MyState; refre
   const h2 = state.event.hint2_after_min ?? 15;
   const h3 = state.event.hint3_after_min ?? 30;
   const hasPhoto = !!photo || santa.has_spot_photo;
+  const [photoVer, setPhotoVer] = useState(0);
+  const savedPhoto = useAuthedPhoto(santa.has_spot_photo ? `/api/my-spot-photo?v=${photoVer}` : null);
+  const shown = preview ?? savedPhoto.src;
+  const pick = (e: ChangeEvent<HTMLInputElement>) => {
+    setPhoto(e.target.files?.[0] ?? null);
+    e.target.value = "";
+  };
   const parts = [
     { label: "Riddle", done: !!note.trim() },
     { label: "Hint 2", done: !!hint2.trim() },
@@ -225,10 +288,13 @@ function HideForm({ state, refresh, onSaved, onCancel }: { state: MyState; refre
         path = `${u.user!.id}/${crypto.randomUUID()}.jpg`;
         const up = await sb.storage.from("spots").upload(path, await compressImage(photo), { contentType: "image/jpeg" });
         if (up.error) throw up.error;
-        setPhoto(null);
       }
       const { error } = await sb.rpc("save_clues", { p_note: note, p_hint2: hint2, p_hint3: hint3, p_spot_path: path, p_submit: submit });
       if (error) throw error;
+      if (path) {
+        setPhoto(null);
+        setPhotoVer((v) => v + 1);
+      }
       if (submit) onSaved();
       else {
         await refresh();
@@ -291,22 +357,33 @@ function HideForm({ state, refresh, onSaved, onCancel }: { state: MyState; refre
         <p className="-mt-1 flex items-center gap-1.5 text-[13px] text-cream/70"><Lightbulb size={14} className="text-gold" aria-hidden="true" /> The last hint. {R} only sees it if you or the host reveal it.</p>
         {state.event.area && <p className="flex items-start gap-2 rounded-xl bg-cream/10 px-3 py-2 text-[13px]"><MapPin size={16} className="mt-0.5 shrink-0 text-gold" aria-hidden="true" /> {state.event.area}</p>}
         {state.event.hide_by && <p className="flex items-start gap-2 rounded-xl bg-berry/20 px-3 py-2 text-[13px] font-semibold"><Clock size={16} className="mt-0.5 shrink-0 text-gold" aria-hidden="true" /> Upload the photo by {state.event.hide_by}</p>}
-        <label className="relative flex min-h-[120px] cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border-2 border-dashed border-cream/30 px-4 py-5 font-semibold hover:bg-cream/5">
-          {preview ? (
-            // eslint-disable-next-line @next/next/no-img-element -- local preview blob
-            <img src={preview} alt="Your hiding-spot photo" className="pop max-h-48 w-full rounded-xl object-cover" />
-          ) : (
-            <span className={`flex h-14 w-14 items-center justify-center rounded-full ${santa.has_spot_photo ? "bg-gold text-[#1b140a]" : "bg-cream/10 text-gold"}`}>
-              {santa.has_spot_photo ? <ImageIcon size={26} aria-hidden="true" /> : <Camera size={26} aria-hidden="true" />}
-            </span>
-          )}
-          <span>{photo ? "Retake" : santa.has_spot_photo ? "Photo saved · tap to replace" : "Take the photo"}</span>
-          <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
-        </label>
-        <label className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-cream/30 px-4 py-2.5 text-sm font-semibold hover:bg-cream/5 focus-within:ring-2 focus-within:ring-gold">
-          <ImageIcon size={18} className="text-gold" aria-hidden="true" /> Choose from gallery
-          <input type="file" accept="image/*" className="sr-only" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
-        </label>
+        {shown || (santa.has_spot_photo && !savedPhoto.failed) ? (
+          <>
+            <SpotPhoto src={shown} label={photo ? "New photo · not saved yet" : "Saved photo"} />
+            <div className="grid grid-cols-2 gap-2">
+              <label className={smallPick}>
+                <Camera size={18} className="text-gold" aria-hidden="true" /> Retake
+                <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={pick} />
+              </label>
+              <label className={smallPick}>
+                <ImageIcon size={18} className="text-gold" aria-hidden="true" /> Gallery
+                <input type="file" accept="image/*" className="sr-only" onChange={pick} />
+              </label>
+            </div>
+          </>
+        ) : (
+          <>
+            <label className="relative flex min-h-[120px] cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border-2 border-dashed border-cream/30 px-4 py-5 font-semibold hover:bg-cream/5 focus-within:ring-2 focus-within:ring-gold">
+              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-cream/10 text-gold"><Camera size={26} aria-hidden="true" /></span>
+              <span>{santa.has_spot_photo ? "Photo saved · tap to replace" : "Take the photo"}</span>
+              <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={pick} />
+            </label>
+            <label className={smallPick}>
+              <ImageIcon size={18} className="text-gold" aria-hidden="true" /> Choose from gallery
+              <input type="file" accept="image/*" className="sr-only" onChange={pick} />
+            </label>
+          </>
+        )}
       </section>
 
       {err && <Notice tone="error">{err}</Notice>}
