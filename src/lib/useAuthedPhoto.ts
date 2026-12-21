@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "./supabase";
+import { useDemo } from "./demo";
 
 /**
  * Private photos, kept in memory for the rest of the visit so switching tabs or
@@ -76,8 +77,10 @@ export function useAuthedPhoto(path: string | null) {
     () => ({ path, src: path ? loaded.get(path) ?? null : null, failed: false }),
   );
 
+  const demo = useDemo();
+
   useEffect(() => {
-    if (!path) return;
+    if (!path || demo) return;
     let live = true;
     const attempt = (retry: boolean) => loadAuthedPhoto(path).then(
       (src) => { if (live) setState({ path, src, failed: false }); },
@@ -90,9 +93,10 @@ export function useAuthedPhoto(path: string | null) {
     );
     void attempt(true);
     return () => { live = false; };
-  }, [path]);
+  }, [path, demo]);
 
   if (!path) return { src: null, failed: false };
+  if (demo) return { src: demo.photo, failed: false };
   // Path just changed: show the cached copy if we have one, else nothing until it loads.
   if (state.path !== path) return { src: loaded.get(path) ?? null, failed: false };
   return { src: state.src, failed: state.failed };

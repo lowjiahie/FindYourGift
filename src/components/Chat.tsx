@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { errorText, supabase } from "@/lib/supabase";
 import { createMessageSync } from "@/lib/chat-sync";
+import { useDemo } from "@/lib/demo";
 import { Icon } from "./ui";
 
 type Msg = { id: number; role: "santa" | "hunter" | "host" | "system"; body: string; created_at: string };
@@ -32,8 +33,11 @@ export function Chat({ threadId, as, otherLabel, meLabel, enabled, disabledText,
   const [err, setErr] = useState<string | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const demo = useDemo();
+  const shown = demo ? (demo.messages[threadId] ?? []) : msgs;
 
   useEffect(() => {
+    if (demo) return; // host walkthrough: made-up messages, no database
     const sb = supabase();
     let live = true;
     const sync = createMessageSync<Msg>(async (after) => {
@@ -67,7 +71,7 @@ export function Chat({ threadId, as, otherLabel, meLabel, enabled, disabledText,
       document.removeEventListener("visibilitychange", visible);
       sb.removeChannel(ch);
     };
-  }, [threadId, as]);
+  }, [threadId, as, demo]);
 
   // Braces matter: newer browsers return a Promise from scrollIntoView, and an
   // effect must not return anything except a cleanup function.
@@ -95,8 +99,8 @@ export function Chat({ threadId, as, otherLabel, meLabel, enabled, disabledText,
   return (
     <section className="flex flex-col gap-3" aria-label={`Chat with ${otherLabel}`}>
       <div className="flex flex-col gap-2">
-        {msgs.length === 0 && <p className="text-sm text-cream/70">No messages yet.</p>}
-        {msgs.map((m) => {
+        {shown.length === 0 && <p className="text-sm text-cream/70">No messages yet.</p>}
+        {shown.map((m) => {
           if (m.role === "system")
             return <p key={m.id} className="self-center px-2 text-center text-[13px] text-cream/75">{m.body}</p>;
           const mine = m.role === as;

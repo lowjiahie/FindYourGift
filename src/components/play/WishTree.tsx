@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Dices, Gift, Hand, Heart, Lock, Star, X } from "lucide-react";
 import { errorText, supabase } from "@/lib/supabase";
 import type { TreeWish, WallData } from "@/lib/types";
+import { useDemo } from "@/lib/demo";
 
 const COLORS = ["#c8102e", "#d4a64a", "#fff8ec", "#9fd3e6", "#e2b75a", "#a90d26", "#7cc4a4"];
 /** Presents drawn under the tree; past this the count says the rest. */
@@ -34,7 +35,9 @@ function loadRead(): Set<string> {
 
 /** Everyone's wishes, anonymous, hanging on a tree, with the gifts piling up underneath. Tap a bauble to read one. */
 export function WishTree({ wall }: { wall: WallData | null }) {
-  const [wishes, setWishes] = useState<TreeWish[] | null>(null);
+  const demo = useDemo();
+  const [loaded, setWishes] = useState<TreeWish[] | null>(null);
+  const wishes = demo ? demo.wishes : loaded;
   const [err, setErr] = useState<string | null>(null);
   const [open, setOpen] = useState<number | null>(null);
   const [read, setRead] = useState<Set<string>>(new Set());
@@ -48,10 +51,11 @@ export function WishTree({ wall }: { wall: WallData | null }) {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from localStorage
     setRead(loadRead());
+    if (demo) return; // host walkthrough: made-up wishes
     void load();
     const t = setInterval(load, 20000);
     return () => clearInterval(t);
-  }, [load]);
+  }, [load, demo]);
 
   const show = (i: number) => {
     if (!wishes?.length) return;

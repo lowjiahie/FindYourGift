@@ -235,7 +235,7 @@ function Hints({ state, elapsed }: { state: MyState; elapsed: number }) {
   );
 }
 
-function FoundSheet({ initialCode, onClose, onFound }: { initialCode?: string; onClose: () => void; onFound: () => void }) {
+export function FoundSheet({ initialCode, onClose, onFound }: { initialCode?: string; onClose: () => void; onFound: () => void }) {
   const [code, setCode] = useState(initialCode ?? "");
   const [camera, setCamera] = useState(!initialCode);
   const [err, setErr] = useState<string | null>(null);
