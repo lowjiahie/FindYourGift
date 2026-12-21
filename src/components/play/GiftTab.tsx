@@ -115,7 +115,7 @@ export function GiftTab({ state, now, go, refresh, initialCode, onSeen }: {
                 <span className="relative flex h-8 w-8 items-center justify-center overflow-hidden rounded-md">
                   <QrCode size={26} aria-hidden="true" /><span className="scanline" aria-hidden="true" />
                 </span>
-                Found the public QR code? Scan it
+                Found the public QR code? Scan or type it
               </Button>
               <Button variant="ghost" onClick={nudge}><BellRing size={18} className="wiggle" aria-hidden="true" /> Stuck? Nudge your Santa</Button>
             </div>
@@ -260,7 +260,7 @@ function FoundSheet({ initialCode, onClose, onFound }: { initialCode?: string; o
       <form role="dialog" aria-modal="true" aria-label="Scan your QR card" onSubmit={(e) => { e.preventDefault(); check(code); }} onClick={(e) => e.stopPropagation()}
         className="pop mx-auto flex max-h-[92dvh] w-full max-w-md flex-col gap-3.5 overflow-y-auto rounded-t-2xl bg-cream p-6 pb-8 text-ink">
         <div className="flex items-center justify-between">
-          <h2 className="flex items-center gap-2 font-serif text-2xl font-bold"><ScanLine size={24} className="text-berry" aria-hidden="true" /> Scan the public QR code</h2>
+          <h2 className="flex items-center gap-2 font-serif text-2xl font-bold"><ScanLine size={24} className="text-berry" aria-hidden="true" /> Check the public QR code</h2>
           <button type="button" aria-label="Close" onClick={onClose} className="flex h-11 w-11 items-center justify-center"><X size={22} aria-hidden="true" /></button>
         </div>
         {notYours && (
@@ -269,6 +269,12 @@ function FoundSheet({ initialCode, onClose, onFound }: { initialCode?: string; o
             <p className="text-sm"><b className="block text-berry-dark">Not your QR code!</b> Put it back exactly where you found it.</p>
           </div>
         )}
+        <label htmlFor="tagcode" className="text-sm text-ink-soft">Type the public code printed under the QR</label>
+        <Field id="tagcode" value={code} onChange={(e) => { setCode(e.target.value.toUpperCase()); setErr(null); setNotYours(false); }}
+          placeholder="HOLLY-123" autoCapitalize="characters" className="text-center text-lg tracking-[0.2em]" />
+        {err && <p role="alert" className="text-sm font-semibold text-berry-dark">{err}</p>}
+        <Button disabled={busy || code.trim().length < 4}>{busy ? "Checking…" : "Check this card"}</Button>
+        <p className="flex items-center gap-3 text-sm text-ink-soft" aria-hidden="true"><span className="h-px flex-1 bg-ink/15" />or scan it<span className="h-px flex-1 bg-ink/15" /></p>
         {camera ? (
           <Scanner hint="Point at the public QR code" onResult={(text) => {
             const c = codeFromScan(text, "t");
@@ -283,11 +289,6 @@ function FoundSheet({ initialCode, onClose, onFound }: { initialCode?: string; o
             <QrCode size={20} aria-hidden="true" /> {notYours ? "Scan another QR code" : "Scan with the camera"}
           </button>
         )}
-        <label htmlFor="tagcode" className="text-sm text-ink-soft">Or type the public code printed under the QR</label>
-        <Field id="tagcode" value={code} onChange={(e) => { setCode(e.target.value.toUpperCase()); setErr(null); setNotYours(false); }}
-          placeholder="HOLLY-123" autoCapitalize="characters" className="text-center text-lg tracking-[0.2em]" />
-        {err && <p role="alert" className="text-sm font-semibold text-berry-dark">{err}</p>}
-        <Button disabled={busy || code.trim().length < 4}>{busy ? "Checking…" : "Check this card"}</Button>
       </form>
     </div>
   );
