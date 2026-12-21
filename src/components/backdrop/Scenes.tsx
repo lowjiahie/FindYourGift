@@ -9,9 +9,6 @@ function rand(i: number, seed = 0) {
   return Math.round((x - Math.floor(x)) * 1000) / 1000;
 }
 const r2 = (n: number) => Math.round(n * 100) / 100;
-const LIGHTS = ["#ff5a6e", "#ffd166", "#7ee0a8", "#8ecbff", "#fff8ec"];
-
-type Vars = CSSProperties & Record<`--${string}`, string | number>;
 
 /* ---------------- shared bits ---------------- */
 
@@ -64,118 +61,7 @@ function Stars({ count, seed, maxTop = 60 }: { count: number; seed: number; maxT
   );
 }
 
-/** A three-tier pine as one closed path. */
-function pine(x: number, base: number, h: number, w: number) {
-  const p = (dx: number, dy: number) => `${r2(x + dx * w)},${r2(base - dy * h)}`;
-  return `M${p(0, 1)}L${p(0.3, 0.62)}L${p(0.16, 0.62)}L${p(0.42, 0.3)}L${p(0.26, 0.3)}L${p(0.5, 0)}L${p(-0.5, 0)}L${p(-0.26, 0.3)}L${p(-0.42, 0.3)}L${p(-0.16, 0.62)}L${p(-0.3, 0.62)}Z`;
-}
-
-function Forest() {
-  const far = Array.from({ length: 44 }, (_, i) => pine(i * 38 + rand(i, 7) * 20, 300, 90 + rand(i, 8) * 90, 50 + rand(i, 9) * 26)).join("");
-  const near = Array.from({ length: 19 }, (_, i) => pine(i * 90 + rand(i, 11) * 40 - 20, 362, 150 + rand(i, 12) * 160, 90 + rand(i, 13) * 50)).join("");
-  return (
-    <svg aria-hidden="true" className="bd-forest" viewBox="0 0 1600 360" preserveAspectRatio="xMidYMax slice">
-      <path d={far} fill="#0c3326" />
-      <rect x="0" y="296" width="1600" height="70" fill="#0c3326" />
-      <path d={near} fill="#03100a" />
-      <path d="M0,340 Q400,318 800,336 T1600,330 V360 H0Z" fill="#03100a" />
-      <path d="M0,350 Q420,332 820,346 T1600,342 V360 H0Z" fill="#e8f1ec" opacity=".18" />
-    </svg>
-  );
-}
-
-/* ---------------- 1. Aurora Forest ---------------- */
-
-export function AuroraForest() {
-  return (
-    <div className="bd-scene bd-aurora-bg">
-      <Stars count={90} seed={1} />
-      <div className="bd-moon" />
-      <div className="bd-aurora a1" />
-      <div className="bd-aurora a2" />
-      <div className="bd-aurora a3" />
-      <span className="bd-shooting" />
-      <SnowLayer count={60} size={0.5} fall={22} opacity={0.6} seed={20} />
-      <Forest />
-      <SnowLayer count={28} size={1.2} fall={12} opacity={0.85} seed={40} />
-    </div>
-  );
-}
-
-/* ---------------- 2. Fairy-light Bokeh ---------------- */
-
-function LightString({ d, from, ctrl, to, count, offset }: { d: string; from: number[]; ctrl: number[]; to: number[]; count: number; offset: number }) {
-  const at = (t: number, k: 0 | 1) => (1 - t) ** 2 * from[k] + 2 * (1 - t) * t * ctrl[k] + t ** 2 * to[k];
-  return (
-    <g className="bd-string" style={{ animationDelay: `${-offset * 2}s` }}>
-      <path d={d} fill="none" stroke="#04140d" strokeWidth="3" />
-      {Array.from({ length: count }, (_, i) => {
-        const t = (i + 0.5) / count;
-        const c = LIGHTS[(i + offset) % 4];
-        return (
-          <g key={i} transform={`translate(${r2(at(t, 0))} ${r2(at(t, 1))})`}>
-            <rect x="-3.5" y="-2" width="7" height="7" rx="1.5" fill="#1d2b24" />
-            <g className="bd-bulb" style={{ animationDelay: `${r2((i % 3) * 0.6 + offset * 0.3)}s` }}>
-              <ellipse cy="14" rx="16" ry="18" fill={c} opacity=".35" filter="url(#bd-glow)" />
-              <ellipse cy="13" rx="6" ry="9" fill={c} />
-              <ellipse cx="-2" cy="10" rx="1.6" ry="3" fill="#fff" opacity=".7" />
-            </g>
-          </g>
-        );
-      })}
-    </g>
-  );
-}
-
-export function BokehLights() {
-  return (
-    <div className="bd-scene bd-bokeh-bg">
-      {Array.from({ length: 34 }, (_, i) => {
-        const c = LIGHTS[i % LIGHTS.length];
-        const crisp = i % 3 === 0;
-        const size = r2(6 + rand(i, 3) * 22);
-        const o = r2((crisp ? 0.16 : 0.32) + rand(i, 4) * 0.3);
-        const style: Vars = {
-          left: `${r2(rand(i, 1) * 100 - size / 3)}%`,
-          top: `${r2(rand(i, 2) * 100 - size / 3)}%`,
-          width: `${size}vmin`,
-          height: `${size}vmin`,
-          background: crisp
-            ? `radial-gradient(circle, ${c}55 0 52%, ${c}cc 60%, transparent 66%)`
-            : `radial-gradient(circle, ${c} 0%, ${c}88 30%, transparent 68%)`,
-          "--o": o,
-          "--dx": `${r2((rand(i, 5) - 0.5) * 12)}vw`,
-          "--dy": `${r2(-4 - rand(i, 6) * 10)}vh`,
-          animationDuration: `${r2(14 + rand(i, 7) * 16)}s, ${r2(2.5 + rand(i, 8) * 4)}s`,
-          animationDelay: `${r2(-rand(i, 9) * 20)}s, ${r2(-rand(i, 10) * 4)}s`,
-        };
-        return <span key={i} aria-hidden="true" className="bd-orb" style={style} />;
-      })}
-      <svg aria-hidden="true" className="bd-strings" viewBox="0 0 1600 300" preserveAspectRatio="xMidYMin slice">
-        <defs>
-          <filter id="bd-glow" x="-1" y="-1" width="3" height="3">
-            <feGaussianBlur stdDeviation="6" />
-          </filter>
-        </defs>
-        <LightString d="M-40,10 Q380,250 820,20" from={[-40, 10]} ctrl={[380, 250]} to={[820, 20]} count={15} offset={0} />
-        <LightString d="M760,0 Q1220,230 1640,30" from={[760, 0]} ctrl={[1220, 230]} to={[1640, 30]} count={15} offset={1} />
-      </svg>
-      {Array.from({ length: 22 }, (_, i) => (
-        <Sparkles
-          key={i}
-          aria-hidden="true"
-          className="bd-glint"
-          size={10 + Math.round(rand(i, 30) * 18)}
-          color="#f7d98b"
-          style={{ position: "absolute", left: `${r2(rand(i, 31) * 100)}%`, top: `${r2(25 + rand(i, 32) * 75)}%`, animationDelay: `${r2(-rand(i, 33) * 2.6)}s` }}
-        />
-      ))}
-      <SnowLayer count={36} size={0.6} fall={18} opacity={0.5} seed={50} />
-    </div>
-  );
-}
-
-/* ---------------- 3. Gift-hunt Trail ---------------- */
+/* ---------------- the treasure hunt ---------------- */
 
 const PERIOD = 16;
 const STEP = 0.42;
@@ -187,30 +73,6 @@ type Hunt = {
   name: string;
   path: (t: number) => Pt;
   gifts: { t: number; dy: number; c: string }[];
-  notes: { t: number; text: string; tilt: number; dx?: number; dy?: number }[];
-  noteDy: number;
-  /** Treasure-map style: footprints stay until the hunter reaches a red X at the end. */
-  map?: boolean;
-};
-
-const TRAIL: Hunt = {
-  name: "bd-spot-trail",
-  path: (t) => ({ x: 6 + 88 * t, y: 68 + 12 * Math.sin(t * Math.PI * 2.2 + 0.5) }),
-  gifts: [
-    { t: 0.1, dy: -12, c: "#ff5a6e" },
-    { t: 0.27, dy: 11, c: "#ffd166" },
-    { t: 0.44, dy: -12, c: "#7ee0a8" },
-    { t: 0.6, dy: 11, c: "#8ecbff" },
-    { t: 0.78, dy: -12, c: "#ff5a6e" },
-    { t: 0.96, dy: -9, c: "#ffd166" },
-  ],
-  notes: [
-    { t: 0.2, text: "warm…", tilt: -6 },
-    { t: 0.5, text: "warmer!", tilt: 4 },
-    { t: 0.72, text: "HOT!!", tilt: -3 },
-    { t: 0.95, text: "found it ✦", tilt: 5 },
-  ],
-  noteDy: -19,
 };
 
 /** The trail that walks from the bottom-left corner to the foot of the light tree. */
@@ -223,12 +85,9 @@ const TREE_TRAIL: Hunt = {
     { t: 0.5, dy: 7, c: "#7ee0a8" },
     { t: 0.7, dy: 8, c: "#8ecbff" },
   ],
-  notes: [],
-  noteDy: 0,
-  map: true,
 };
 
-function spotKeyframes({ name, path, map }: Hunt) {
+function spotKeyframes({ name, path }: Hunt) {
   let s = `@keyframes ${name}{`;
   for (let k = 0; k < STEPS; k++) {
     const p = path(k / (STEPS - 1));
@@ -237,7 +96,6 @@ function spotKeyframes({ name, path, map }: Hunt) {
   const a = path(0);
   const b = path(1);
   s += `86%{--sx:${r2(b.x)}%;--sy:${r2(b.y)}%}88%,100%{--sx:${r2(a.x)}%;--sy:${r2(a.y)}%}}`;
-  if (!map) return s;
   // Treasure-map trail: each footprint appears as the magnifier passes and stays until the X is drawn.
   for (let k = 0; k < STEPS; k++) {
     const at = r2(((k * STEP) / PERIOD) * 100);
@@ -246,7 +104,6 @@ function spotKeyframes({ name, path, map }: Hunt) {
   return s;
 }
 const huntAnimation = (h: Hunt): CSSProperties => ({ animation: `bd-scene-in 1.2s ease-out both, ${h.name} ${PERIOD}s linear infinite` });
-const delayAt = (t: number) => `${r2(t * (STEPS - 1) * STEP)}s`;
 
 function Gifts({ hunt, lit }: { hunt: Hunt; lit: boolean }) {
   return hunt.gifts.map((g, i) => {
@@ -499,7 +356,7 @@ function SantaSleigh() {
   );
 }
 
-/** Footprints, clue notes and the magnifier that lights up the gifts it passes. */
+/** Footprints, the magnifier that lights up the gifts it passes, and the red X at the end. */
 function HuntTrail({ hunt }: { hunt: Hunt }) {
   return (
     <>
@@ -521,7 +378,7 @@ function HuntTrail({ hunt }: { hunt: Hunt }) {
               left: `${r2(p.x - (side * Math.sin(a) * 14) / 16)}%`,
               top: `${r2(p.y + (side * Math.cos(a) * 14) / 9)}%`,
               rotate: `${r2((a * 180) / Math.PI + 90)}deg`,
-              ...(hunt.map ? { animation: `${hunt.name}-fp${k} ${PERIOD}s linear infinite` } : { animationDelay: `${r2(k * STEP)}s` }),
+              animation: `${hunt.name}-fp${k} ${PERIOD}s linear infinite`,
             }}
           >
             <ellipse cx="10" cy="10" rx="6.5" ry="9" fill="#fff8ec" />
@@ -529,15 +386,7 @@ function HuntTrail({ hunt }: { hunt: Hunt }) {
           </svg>
         );
       })}
-      {hunt.map && <TreasureX at={pastEnd(hunt)} />}
-      {hunt.notes.map((n) => {
-        const p = hunt.path(n.t);
-        return (
-          <span key={n.text} aria-hidden="true" className="bd-note" style={{ left: `${r2(p.x + (n.dx ?? 0))}%`, top: `${r2(p.y + hunt.noteDy + (n.dy ?? 0))}%`, rotate: `${n.tilt}deg`, animationDelay: delayAt(n.t) }}>
-            {n.text}
-          </span>
-        );
-      })}
+      <TreasureX at={pastEnd(hunt)} />
       <div aria-hidden="true" className="bd-reveal-wrap">
         <div className="bd-reveal">
           <Gifts hunt={hunt} lit />
@@ -548,18 +397,7 @@ function HuntTrail({ hunt }: { hunt: Hunt }) {
   );
 }
 
-export function GiftTrail() {
-  return (
-    <div className="bd-scene bd-hunt" style={huntAnimation(TRAIL)}>
-      <div aria-hidden="true" className="bd-paper" />
-      <FloatingIcons count={16} maxTop={50} />
-      <HuntTrail hunt={TRAIL} />
-      <div aria-hidden="true" className="bd-vignette" />
-    </div>
-  );
-}
-
-/* ---------------- 4. Golden Light Tree ---------------- */
+/* ---------------- the light tree ---------------- */
 
 function hexA(hex: string, a: number) {
   const n = parseInt(hex.slice(1), 16);
@@ -567,7 +405,6 @@ function hexA(hex: string, a: number) {
 }
 
 type TreeLayout = (w: number, h: number) => { cx: number; top: number; H: number };
-const centreTree: TreeLayout = (w, h) => ({ cx: w / 2, top: h * 0.1, H: h * 0.54 });
 /** Wide screens: tree on the right, leaving the left for the title. Tall screens: tree in the middle. */
 const sideTree: TreeLayout = (w, h) => (w > h * 1.1 ? { cx: w * 0.68, top: h * 0.13, H: h * 0.58 } : { cx: w / 2, top: h * 0.33, H: h * 0.42 });
 
@@ -707,19 +544,7 @@ function useLightTree(ref: RefObject<HTMLCanvasElement | null>, layout: TreeLayo
   }, [ref, layout, celebrate]);
 }
 
-export function GoldenTree() {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useLightTree(ref, centreTree);
-  return (
-    <div className="bd-scene bd-tree-bg">
-      <Stars count={50} seed={80} maxTop={100} />
-      <canvas ref={ref} aria-hidden="true" className="bd-canvas" />
-      <SnowLayer count={44} size={0.7} fall={18} opacity={0.6} seed={90} />
-    </div>
-  );
-}
-
-/* ---------------- 3 + 4. Gift Hunt to the Tree ---------------- */
+/* ---------------- the backdrop ---------------- */
 
 /** The hunter follows the footprints to the light tree; it bursts when the gift is found. */
 export function TreeHunt() {
