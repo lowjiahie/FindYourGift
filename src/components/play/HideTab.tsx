@@ -9,7 +9,7 @@ import {
 import { clock, num } from "@/lib/format";
 import { compressImage } from "@/lib/image";
 import { errorText, supabase } from "@/lib/supabase";
-import { useAuthedPhoto } from "@/lib/useAuthedPhoto";
+import { forgetAuthedPhoto, useAuthedPhoto } from "@/lib/useAuthedPhoto";
 import type { MyState } from "@/lib/types";
 import { Chat } from "@/components/Chat";
 import { Button, Field, Notice } from "@/components/ui";
@@ -66,6 +66,14 @@ export function HideTab({ state, now, refresh, onSeen }: {
               <p className="font-hand text-2xl leading-tight">{santa.note}</p>
             </div>
           </section>
+          {[{ n: 2, text: santa.hint2 }, { n: 3, text: santa.hint3 }].map((h) => h.text?.trim() ? (
+            <section key={h.n} className="flex flex-col gap-2">
+              <p className="flex items-center gap-1.5 text-[13px] font-semibold text-cream/70"><Lightbulb size={15} aria-hidden="true" /> Hint {h.n}</p>
+              <div className="rounded-2xl bg-cream/10 px-4 py-3">
+                <p className="whitespace-pre-wrap leading-snug">{h.text}</p>
+              </div>
+            </section>
+          ) : null)}
           {santa.has_spot_photo && <SavedSpotPhoto />}
           {canEdit && <Button variant="ghost" onClick={() => setEditing(true)}><Pencil size={17} aria-hidden="true" /> Edit clues</Button>}
           {santa.thanks && (
@@ -292,6 +300,7 @@ function HideForm({ state, refresh, onSaved, onCancel }: { state: MyState; refre
       const { error } = await sb.rpc("save_clues", { p_note: note, p_hint2: hint2, p_hint3: hint3, p_spot_path: path, p_submit: submit });
       if (error) throw error;
       if (path) {
+        forgetAuthedPhoto("/api/my-spot-photo"); // the cached copy is the old photo now
         setPhoto(null);
         setPhotoVer((v) => v + 1);
       }
