@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { errorText, supabase } from "@/lib/supabase";
 import { num } from "@/lib/format";
+import { loadAuthedPhoto } from "@/lib/useAuthedPhoto";
 import { Button, Icon } from "@/components/ui";
 
 type Rescue = { number: number; name: string; tag_code: string; private_code: string; submitted: boolean; note: string | null; hint2: string | null; hint3: string | null; has_spot_photo: boolean; level: number; found_at: string | null };
@@ -16,36 +17,22 @@ export function RescuePanel({ number, onClose, onChanged }: { number: number; on
   const [info, setInfo] = useState<string | null>(null);
 
   useEffect(() => {
-    const sb = supabase();
-    const controller = new AbortController();
-    let photoUrl: string | null = null;
-    sb.rpc("host_rescue", { p_number: number }).then(async ({ data, error }) => {
-      if (controller.signal.aborted) return;
+    let live = true;
+    supabase().rpc("host_rescue", { p_number: number }).then(async ({ data, error }) => {
+      if (!live) return;
       if (error) return setErr(errorText(error));
       const r = data as Rescue;
       setData(r);
-      if (r.has_spot_photo) {
-        try {
-          const { data: auth } = await sb.auth.getSession();
-          const response = await fetch(`/api/rescue-photo?number=${number}`, {
-            headers: { Authorization: `Bearer ${auth.session?.access_token}` },
-            signal: controller.signal,
-            cache: "no-store",
-          });
-          if (!response.ok) throw new Error("Could not load the rescue photo. Try reopening this panel.");
-          const blob = await response.blob();
-          if (controller.signal.aborted) return;
-          photoUrl = URL.createObjectURL(blob);
-          setPhoto(photoUrl);
-        } catch (e) {
-          if (!controller.signal.aborted) setErr(errorText(e));
-        }
+      if (!r.has_spot_photo) return;
+      try {
+        // Cached for the visit: reopening the same player's panel shows it straight away.
+        const url = await loadAuthedPhoto(`/api/rescue-photo?number=${number}`);
+        if (live) setPhoto(url);
+      } catch {
+        if (live) setErr("Could not load the rescue photo. Try reopening this panel.");
       }
     });
-    return () => {
-      controller.abort();
-      if (photoUrl) URL.revokeObjectURL(photoUrl);
-    };
+    return () => { live = false; };
   }, [number]);
 
   async function sendHint(e: React.FormEvent) {
