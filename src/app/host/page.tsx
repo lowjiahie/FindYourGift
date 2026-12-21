@@ -11,7 +11,7 @@ import { PlayerList } from "@/components/host/PlayerList";
 import { RescuePanel } from "@/components/host/RescuePanel";
 import { GameControls, StatTile } from "@/components/host/Controls";
 import { Guests } from "@/components/host/Guests";
-import { BookOpen, CheckCircle2, Crown, Gift, LogOut, QrCode, ScanLine, Settings as SettingsIcon, TreePine, UserPlus, Users } from "lucide-react";
+import { BookOpen, CheckCircle2, Crown, Gift, LogOut, QrCode, ScanLine, Settings as SettingsIcon, Sparkles, TreePine, UserPlus, Users } from "lucide-react";
 
 type Ev = EventInfo & { id: number };
 
@@ -98,7 +98,10 @@ export default function HostPage() {
           <Link href="/wall" target="_blank" className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-berry font-semibold text-white shadow hover:bg-berry-dark">
             <TreePine size={18} aria-hidden="true" /> Open big screen
           </Link>
-          <Link href="/guide" target="_blank" className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-cream/30 font-semibold hover:bg-cream/10">
+          <Link href="/backdrop" target="_blank" className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gold font-semibold text-[#1b140a] shadow hover:bg-gold-light">
+            <Sparkles size={18} aria-hidden="true" /> Open backdrop
+          </Link>
+          <Link href="/guide" target="_blank" className="col-span-2 flex min-h-12 items-center justify-center gap-2 rounded-xl border border-cream/30 font-semibold hover:bg-cream/10">
             <BookOpen size={18} aria-hidden="true" /> Player guide
           </Link>
         </div>
