@@ -1,4 +1,4 @@
-import { ArrowRight, Camera, Gift, PartyPopper, QrCode, TreePine, Utensils, type LucideIcon } from "lucide-react";
+import { ArrowRight, Camera, Gift, Megaphone, PartyPopper, QrCode, TreePine, Utensils, type LucideIcon } from "lucide-react";
 
 /** What happens between 1:00 and 2:00. `photos` is how many prints to draw; 0 is the QR card itself. */
 const huntStops: { icon: LucideIcon; title: string; note: string; photos: number }[] = [
@@ -17,15 +17,18 @@ export function PartyPlan({ name }: { name: string }) {
         <h1 className="font-serif text-[34px] lg:text-[clamp(40px,5vw,88px)] font-bold leading-[1.05]">Party day plan</h1>
       </div>
 
-      <ol className="flex flex-col lg:grid lg:grid-cols-[1fr_3.6fr_0.9fr]">
+      <ol className="flex flex-col lg:grid lg:grid-cols-[1fr_1fr_3.7fr_0.9fr]">
         <Hour time="12:00 PM" title="Lunch" delay={0}>
           <Spot icon={Utensils} note="Catering is served" />
         </Hour>
-        <Hour time="1:00 PM" title="The hunt starts" delay={0.15}>
+        <Hour time="12:50 PM" title="Briefing" delay={0.15}>
+          <Spot icon={Megaphone} note="How the game works" />
+        </Hour>
+        <Hour time="1:00 PM" title="The hunt starts" delay={0.3}>
           <ol className="flex flex-col gap-3.5 lg:flex-row lg:gap-0">
             {huntStops.map((s, i) => (
-              <li key={s.title} className="pop flex items-center gap-5 lg:flex-1 lg:items-start lg:gap-0"
-                style={{ animationDelay: `${0.3 + i * 0.15}s`, animationFillMode: "both" }}>
+              <li key={s.title} className="pop relative flex items-center gap-5 lg:flex-1 lg:items-start lg:gap-0"
+                style={{ animationDelay: `${0.45 + i * 0.15}s`, animationFillMode: "both" }}>
                 <div className="flex items-center gap-5 lg:flex-1 lg:flex-col lg:items-start lg:gap-[2.4vh]">
                   <Print icon={s.icon} photos={s.photos} tilt={i % 2 ? 2 : -2} />
                   <div className="lg:pr-3">
@@ -34,13 +37,13 @@ export function PartyPlan({ name }: { name: string }) {
                   </div>
                 </div>
                 {i < huntStops.length - 1 && (
-                  <ArrowRight aria-hidden="true" className="mr-[1.2vw] mt-[3vw] hidden h-[2vw] w-[2vw] shrink-0 text-gold lg:block" />
+                  <ArrowRight aria-hidden="true" className="absolute right-[1.2vw] top-[3vw] hidden h-[2vw] w-[2vw] text-gold lg:block" />
                 )}
               </li>
             ))}
           </ol>
         </Hour>
-        <Hour time="2:00 PM" title="The end" delay={0.9} last>
+        <Hour time="2:00 PM" title="The end" delay={1.05} last>
           <Spot icon={PartyPopper} note="Merry Christmas!" />
         </Hour>
       </ol>
@@ -55,7 +58,7 @@ function Hour({ time, title, delay, last, children }: { time: string; title: str
       {!last && <span aria-hidden="true" className="absolute bottom-0 left-[9px] top-4 w-0.5 bg-gold/50 lg:hidden" />}
       <span aria-hidden="true" className="absolute left-0 top-2.5 h-5 w-5 rounded-full bg-gold lg:hidden" />
       <div className="pop" style={{ animationDelay: `${delay}s`, animationFillMode: "both" }}>
-        <p className="whitespace-nowrap font-serif text-[clamp(26px,2.7vw,52px)] font-bold leading-tight lining-nums text-gold">{time}</p>
+        <p className="whitespace-nowrap font-serif text-[26px] lg:text-[clamp(22px,2.2vw,44px)] font-bold leading-tight lining-nums text-gold">{time}</p>
       </div>
       <div aria-hidden="true" className="my-[2vh] hidden items-center lg:flex">
         <span className="h-5 w-5 shrink-0 rounded-full bg-gold" />
