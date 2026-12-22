@@ -3,7 +3,7 @@ import { ArrowRight, Camera, Gift, Megaphone, PartyPopper, QrCode, TreePine, Ute
 /** What happens between 1:00 and 2:00. `photos` is how many prints to draw; 0 is the QR card itself. */
 const huntStops: { icon: LucideIcon; title: string; note: string; photos: number }[] = [
   { icon: QrCode, title: "Find your card", note: "Scan it in the app", photos: 0 },
-  { icon: TreePine, title: "Check in at the tree", note: "1 check-in photo", photos: 1 },
+  { icon: TreePine, title: "Redeem and check in", note: "1 check-in photo at the tree", photos: 1 },
   { icon: Camera, title: "Photo booth", note: "1 photo", photos: 1 },
   { icon: Gift, title: "Open your gift", note: "Snap a few photos for the gift photo wall", photos: 3 },
 ];
@@ -18,13 +18,13 @@ export function PartyPlan({ name }: { name: string }) {
       </div>
 
       <ol className="flex flex-col lg:grid lg:grid-cols-[1fr_1fr_3.7fr_0.9fr]">
-        <Hour time="12:00 PM" title="Lunch" delay={0}>
+        <Hour time="12:30 PM" title="Lunch" delay={0}>
           <Spot icon={Utensils} note="Catering is served" />
         </Hour>
         <Hour time="12:50 PM" title="Briefing" delay={0.15}>
           <Spot icon={Megaphone} note="How the game works" />
         </Hour>
-        <Hour time="1:00 PM" title="The hunt starts" delay={0.3}>
+        <Hour time="1:00 PM" title="The game starts" delay={0.3}>
           <ol className="flex flex-col gap-3.5 lg:flex-row lg:gap-0">
             {huntStops.map((s, i) => (
               <li key={s.title} className="pop relative flex items-center gap-5 lg:flex-1 lg:items-start lg:gap-0"
