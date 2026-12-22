@@ -11,7 +11,12 @@ export function useSession(): Session | null | undefined {
     const sb = supabase();
     sb.auth.getSession().then(({ data }) => setSession(data.session));
     const { data } = sb.auth.onAuthStateChange((_e, s) => setSession(s));
-    return () => data.subscription.unsubscribe();
+    return () => {
+      data.subscription.unsubscribe();
+      // Next keeps left pages alive with their state. Forget "signed out", or coming back
+      // after signing in would bounce to the login page again.
+      setSession((s) => s ?? undefined);
+    };
   }, []);
   return session;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Maximize, Minimize, Presentation } from "lucide-react";
 import { useNow } from "@/lib/useGame";
@@ -15,6 +15,7 @@ import { FoundSheet, GiftTab } from "@/components/play/GiftTab";
 import { HideTab } from "@/components/play/HideTab";
 import { TreeTab } from "@/components/play/TreeTab";
 import { DrawReveal } from "@/components/play/DrawReveal";
+import { PartyPlan } from "./PartyPlan";
 
 /* ------------------------------------------------------------------ made-up data */
 
@@ -207,19 +208,27 @@ function wallFor(ev: EventInfo, state: MyState, t0: number): WallData {
 
 /* ------------------------------------------------------------------ the presenter */
 
-/** The walkthrough itself: big step text on the left, the player app on the right. */
-export function DemoHunt({ ev }: { ev: EventInfo }) {
+/** Page 0 is the party timeline; pages 1 and up are STEPS. */
+const LAST = STEPS.length;
+const pageTitles = ["Party day plan", ...STEPS.map((s) => s.title)];
+
+/**
+ * The timeline first, then the walkthrough. Big screen: step text on the left, the player app
+ * on the right. Phones: text on top, the app below it.
+ */
+export function DemoHunt({ ev, back }: { ev: EventInfo; back: { href: string; label: string } }) {
   const [i, setI] = useState(0);
   const [t0, setT0] = useState(0); // when the current step opened; set after mount, never during prerender
   const [full, setFull] = useState(false);
   const now = useNow();
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- start the clock once on arrival
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- on every arrival: Next keeps left pages alive, so start over from the timeline
+    setI(0);
     setT0(Date.now());
   }, []);
 
   const goTo = useCallback((n: number) => {
-    setI(Math.max(0, Math.min(STEPS.length - 1, n)));
+    setI(Math.max(0, Math.min(LAST, n)));
     setT0(Date.now());
   }, []);
 
@@ -230,7 +239,7 @@ export function DemoHunt({ ev }: { ev: EventInfo }) {
       if (["ArrowRight", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); goTo(i + 1); }
       if (["ArrowLeft", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); goTo(i - 1); }
       if (e.key === "Home") goTo(0);
-      if (e.key === "End") goTo(STEPS.length - 1);
+      if (e.key === "End") goTo(LAST);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -244,83 +253,102 @@ export function DemoHunt({ ev }: { ev: EventInfo }) {
 
   if (!now || !t0) return null;
 
-  const step = STEPS[i];
+  const step = i === 0 ? null : STEPS[i - 1];
   const chapters = [...new Set(STEPS.map((s) => s.chapter))];
 
   return (
-    <div className="fixed inset-0 flex overflow-hidden bg-pine">
+    <div className="fixed inset-0 flex flex-col gap-4 overflow-y-auto bg-pine px-4 pt-4 lg:flex-row lg:gap-0 lg:overflow-hidden lg:p-0">
       <Snow />
-      <section className="relative flex min-w-0 flex-1 flex-col gap-6 px-[4vw] py-[4vh]">
-        <header className="flex items-center gap-3">
-          <Link href="/host" className="flex h-11 items-center gap-1.5 rounded-full border border-cream/30 px-4 text-sm font-semibold hover:bg-cream/10">
-            <ArrowLeft size={16} aria-hidden="true" /> Dashboard
+      {/* On phones the section dissolves, so the app can sit between the text and the buttons. */}
+      <section className="contents lg:relative lg:flex lg:min-w-0 lg:flex-1 lg:flex-col lg:gap-6 lg:px-[4vw] lg:py-[4vh]">
+        <header className="flex shrink-0 items-center justify-between gap-3 lg:justify-start">
+          <Link href={back.href} className="flex h-11 items-center gap-1.5 rounded-full border border-cream/30 px-4 text-sm font-semibold hover:bg-cream/10">
+            <ArrowLeft size={16} aria-hidden="true" /> {back.label}
           </Link>
-          <span className="flex items-center gap-1.5 rounded-full bg-berry px-3.5 py-1.5 text-sm font-bold uppercase tracking-widest text-white">
-            <Presentation size={16} aria-hidden="true" /> Demo · not real
-          </span>
+          {step && (
+            <span className="flex items-center gap-1.5 rounded-full bg-berry px-3.5 py-1.5 text-sm font-bold uppercase tracking-widest text-white">
+              <Presentation size={16} aria-hidden="true" /> Demo · not real
+            </span>
+          )}
           <button type="button" onClick={() => (full ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})}
             aria-label={full ? "Exit full screen" : "Full screen"}
-            className="ml-auto flex h-11 w-11 items-center justify-center rounded-full border border-cream/30 hover:bg-cream/10">
+            className="ml-auto hidden h-11 w-11 items-center justify-center rounded-full border border-cream/30 hover:bg-cream/10 lg:flex">
             {full ? <Minimize size={18} aria-hidden="true" /> : <Maximize size={18} aria-hidden="true" />}
           </button>
         </header>
 
-        <ol className="flex flex-wrap gap-2" aria-label="Chapters">
-          {chapters.map((c) => (
-            <li key={c} className={`rounded-full px-4 py-1.5 text-[clamp(14px,1.2vw,20px)] font-semibold ${c === step.chapter ? "bg-gold text-[#1b140a]" : "bg-cream/10 text-cream/60"}`}>{c}</li>
-          ))}
-        </ol>
+        {step ? (
+          <>
+            <ol className="flex shrink-0 flex-wrap gap-2" aria-label="Chapters">
+              {chapters.map((c) => (
+                <li key={c} className={`rounded-full px-4 py-1.5 text-[clamp(14px,1.2vw,20px)] font-semibold ${c === step.chapter ? "bg-gold text-[#1b140a]" : "hidden bg-cream/10 text-cream/60 lg:block"}`}>{c}</li>
+              ))}
+            </ol>
+            <div key={i} className="pop flex shrink-0 flex-col gap-2 lg:flex-1 lg:shrink lg:justify-center lg:gap-[3vh]" aria-live="polite">
+              <p className="font-serif text-lg font-bold text-gold lg:text-[clamp(22px,2.4vw,40px)]">Step {i}</p>
+              <h1 className="font-serif text-[28px] font-bold leading-[1.05] lg:text-[clamp(40px,5vw,88px)]">{step.title}</h1>
+              <ul className="flex flex-col gap-1.5 lg:gap-[1.6vh]">
+                {step.lines.map((l) => (
+                  <li key={l} className="flex items-start gap-2.5 text-[15px] leading-snug lg:gap-4 lg:text-[clamp(20px,2vw,36px)]">
+                    <span className="mt-[0.15em] flex h-[1.1em] w-[1.1em] shrink-0 items-center justify-center rounded-full bg-gold text-[#1b140a]"><Check size="0.7em" strokeWidth={3} aria-hidden="true" /></span>
+                    {l}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </>
+        ) : (
+          <PartyPlan name={ev.name} />
+        )}
 
-        <div key={i} className="pop flex flex-1 flex-col justify-center gap-[3vh]" aria-live="polite">
-          <p className="font-serif text-[clamp(22px,2.4vw,40px)] font-bold text-gold">Step {i + 1}</p>
-          <h1 className="font-serif text-[clamp(40px,5vw,88px)] font-bold leading-[1.05]">{step.title}</h1>
-          <ul className="flex flex-col gap-[1.6vh]">
-            {step.lines.map((l) => (
-              <li key={l} className="flex items-start gap-4 text-[clamp(20px,2vw,36px)] leading-snug">
-                <span className="mt-[0.35em] flex h-[1.1em] w-[1.1em] shrink-0 items-center justify-center rounded-full bg-gold text-[#1b140a]"><Check size="0.7em" strokeWidth={3} aria-hidden="true" /></span>
-                {l}
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <nav className="flex items-center gap-4" aria-label="Demo steps">
-          <button type="button" onClick={() => goTo(i - 1)} disabled={i === 0} aria-label="Previous step"
+        <nav className="sticky bottom-0 z-10 order-last -mx-4 flex shrink-0 items-center gap-4 bg-pine px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2 lg:static lg:order-none lg:mx-0 lg:bg-transparent lg:p-0" aria-label="Demo steps">
+          <button type="button" onClick={() => goTo(i - 1)} disabled={i === 0} aria-label="Previous page"
             className="flex h-14 w-14 items-center justify-center rounded-full border border-cream/30 hover:bg-cream/10 disabled:opacity-30">
             <ChevronLeft size={28} aria-hidden="true" />
           </button>
-          <ol className="flex flex-1 flex-wrap items-center gap-2">
-            {STEPS.map((s, n) => (
-              <li key={s.title}>
-                <button type="button" onClick={() => goTo(n)} aria-label={`Step ${n + 1}: ${s.title}`} aria-current={n === i ? "step" : undefined}
+          <ol className="hidden flex-1 flex-wrap items-center gap-2 lg:flex">
+            {pageTitles.map((title, n) => (
+              <li key={title}>
+                <button type="button" onClick={() => goTo(n)} aria-label={n === 0 ? title : `Step ${n}: ${title}`} aria-current={n === i ? "step" : undefined}
                   className={`block h-3 rounded-full transition-all ${n === i ? "w-10 bg-gold" : n < i ? "w-3 bg-gold/60" : "w-3 bg-cream/25 hover:bg-cream/50"}`} />
               </li>
             ))}
           </ol>
-          <span className="text-sm tabular-nums text-cream/60">{i + 1} / {STEPS.length}</span>
-          <button type="button" onClick={() => goTo(i + 1)} disabled={i === STEPS.length - 1} aria-label="Next step"
-            className="flex h-14 items-center gap-2 rounded-full bg-berry px-6 text-lg font-semibold text-white hover:bg-berry-dark disabled:opacity-30">
-            Next <ChevronRight size={24} aria-hidden="true" />
+          {step && <span className="mx-auto text-sm tabular-nums text-cream/60 lg:mx-0">{i} / {LAST}</span>}
+          <button type="button" onClick={() => goTo(i + 1)} disabled={i === LAST}
+            className="ml-auto flex h-14 items-center gap-2 rounded-full bg-berry px-6 text-lg font-semibold text-white hover:bg-berry-dark disabled:opacity-30">
+            {step ? "Next" : "Start the demo"} <ChevronRight size={24} aria-hidden="true" />
           </button>
         </nav>
       </section>
 
-      <DemoPhone key={i} step={step} ev={ev} t0={t0} />
+      {step && <DemoPhone key={i} step={step} ev={ev} t0={t0} />}
     </div>
   );
 }
 
 /** The player app inside a phone frame. Taps do nothing, scrolling works. */
 function DemoPhone({ step, ev, t0 }: { step: Step; ev: EventInfo; t0: number }) {
-  const W = 390, H = 812, BORDER = 12;
-  const [scale, setScale] = useState(1);
+  const W = 390, BORDER = 12;
+  const [{ scale, H }, setSize] = useState({ scale: 1, H: 812 });
+  const slot = useRef<HTMLDivElement>(null);
   const screen = useRef<HTMLDivElement>(null);
   const now = useNow();
   const state = useMemo(() => step.state(ev, t0), [step, ev, t0]);
   const wall = useMemo(() => wallFor(ev, state, t0), [ev, state, t0]);
 
-  useEffect(() => {
-    const fit = () => setScale(Math.min(1.35, (window.innerHeight * 0.94) / (H + 2 * BORDER), (window.innerWidth * 0.42) / (W + 2 * BORDER)));
+  useLayoutEffect(() => {
+    const fit = () => {
+      if (window.innerWidth >= 1024) {
+        const full = 812 + 2 * BORDER;
+        setSize({ H: 812, scale: Math.min(1.35, (window.innerHeight * 0.94) / full, (window.innerWidth * 0.42) / (W + 2 * BORDER)) });
+      } else if (slot.current) {
+        // On a real phone, draw a shorter one so its text stays readable.
+        const { clientWidth, clientHeight } = slot.current;
+        const s = Math.min(1, clientWidth / (W + 2 * BORDER), clientHeight / (600 + 2 * BORDER));
+        setSize({ scale: s, H: Math.min(812, clientHeight / s - 2 * BORDER) });
+      }
+    };
     fit();
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
@@ -344,8 +372,9 @@ function DemoPhone({ step, ev, t0 }: { step: Step; ev: EventInfo; t0: number }) 
   const R = num(FOR);
 
   return (
-    <div className="relative flex shrink-0 items-center justify-center pr-[3vw]" style={{ width: `calc(${(W + 2 * BORDER) * scale}px + 3vw)` }}>
-      <div style={{ width: (W + 2 * BORDER) * scale, height: (H + 2 * BORDER) * scale }}>
+    <div ref={slot} className="relative min-h-[320px] flex-1 lg:flex lg:min-h-0 lg:flex-none lg:items-center lg:pr-[3vw]">
+      {/* absolute on phones, so the drawing never stretches the space it is measured from */}
+      <div className="absolute inset-x-0 top-0 mx-auto lg:static lg:mx-0" style={{ width: (W + 2 * BORDER) * scale, height: (H + 2 * BORDER) * scale }}>
         <div className="origin-top-left rounded-[52px] bg-[#0b0b0b] shadow-2xl ring-1 ring-cream/20"
           style={{ width: W + 2 * BORDER, height: H + 2 * BORDER, padding: BORDER, transform: `scale(${scale})` }}>
           {/* transform makes `position: fixed` inside the app stay inside the phone */}
@@ -353,7 +382,7 @@ function DemoPhone({ step, ev, t0 }: { step: Step; ev: EventInfo; t0: number }) 
             onClickCapture={block} onSubmitCapture={block}>
             <DemoContext.Provider value={demoData}>
               <div ref={screen} className="h-full overflow-y-auto [scrollbar-width:none]">
-                <div className="relative flex min-h-full flex-col">
+                <div inert className="relative flex min-h-full flex-col">
                   <Snow />
                   <header className="sticky top-0 z-20 flex min-h-15 flex-wrap items-center justify-between gap-2 border-b border-cream/10 bg-pine/95 px-5 py-3 backdrop-blur">
                     <span className="min-w-0 truncate font-serif text-xl font-bold">{ev.name}</span>
@@ -399,8 +428,10 @@ function DemoPhone({ step, ev, t0 }: { step: Step; ev: EventInfo; t0: number }) 
                 ))}
               </nav>
 
-              {step.overlay === "draw" && <DrawReveal me={ME} santaFor={FOR} onDone={go} />}
-              {step.overlay === "scan" && <FoundSheet initialCode="MERRY-307" onClose={go} onFound={go} />}
+              <div inert>
+                {step.overlay === "draw" && <DrawReveal me={ME} santaFor={FOR} onDone={go} />}
+                {step.overlay === "scan" && <FoundSheet initialCode="MERRY-307" onClose={go} onFound={go} />}
+              </div>
             </DemoContext.Provider>
           </div>
         </div>

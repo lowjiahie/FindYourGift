@@ -104,7 +104,7 @@ export default function HostPage() {
           <Link href="/guide" target="_blank" className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-cream/30 font-semibold hover:bg-cream/10">
             <BookOpen size={18} aria-hidden="true" /> Player guide
           </Link>
-          <Link href="/host/demo" target="_blank" className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-cream/30 font-semibold hover:bg-cream/10">
+          <Link href="/demo" target="_blank" className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-cream/30 font-semibold hover:bg-cream/10">
             <Presentation size={18} aria-hidden="true" /> Demo hunt
           </Link>
         </div>

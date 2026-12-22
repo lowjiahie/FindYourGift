@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  ArrowRight, Ban, BookOpen, Camera, CheckCircle2, Clock, Gift, Hourglass, LogOut, MapPin, PartyPopper, QrCode, ScanLine, Sparkles,
+  ArrowRight, Ban, BookOpen, CalendarClock, Camera, CheckCircle2, Clock, Gift, Hourglass, LogOut, MapPin, PartyPopper, QrCode, ScanLine, Sparkles,
   TreePine, Wallet, type LucideIcon,
 } from "lucide-react";
 import { clock, num, phaseLabel } from "@/lib/format";
@@ -77,6 +77,17 @@ export function HomeTab({ state, wall, now, go, refresh }: {
           <Button className="mt-4" onClick={() => go(next.tab!)}>{next.cta} <ArrowRight size={18} aria-hidden="true" /></Button>
         )}
       </section>
+
+      {phase !== "ended" && (
+        <Link href="/demo" className="flex min-h-16 items-center gap-3 rounded-2xl border border-gold/50 px-4 py-3 hover:bg-cream/5">
+          <CalendarClock size={26} className="shrink-0 text-gold" aria-hidden="true" />
+          <span className="min-w-0 flex-1">
+            <span className="block font-bold">Party day plan</span>
+            <span className="block text-[13px] text-cream/75">See the timeline and a demo hunt</span>
+          </span>
+          <ArrowRight size={18} className="shrink-0 text-gold" aria-hidden="true" />
+        </Link>
+      )}
 
       {wall && phase !== "setup" && (
         <div className="grid grid-cols-2 gap-3">

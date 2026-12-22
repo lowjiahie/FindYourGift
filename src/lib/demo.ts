@@ -6,7 +6,7 @@ import type { TreeWish } from "./types";
 export type DemoMsg = { id: number; role: "santa" | "hunter" | "host" | "system"; body: string; created_at: string };
 
 /**
- * Demo mode for the host's walkthrough on the big screen. When set, the player
+ * Demo mode for the walkthrough at /demo. When set, the player
  * components show this made-up data instead of reading or writing the database.
  */
 export type DemoData = {
