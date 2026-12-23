@@ -64,16 +64,16 @@ const demoData: DemoData = {
     "demo-hunter": [
       { id: 1, role: "system", body: "The hunt has started. Good luck!", created_at: "" },
       { id: 2, role: "hunter", body: "Is it near the pantry?", created_at: "" },
-      { id: 3, role: "santa", body: "Brrr. Ice cold. Turn around.", created_at: "" },
+      { id: 3, role: "santa", body: "❄️ Brrr. Ice cold. Turn around.", created_at: "" },
       { id: 4, role: "hunter", body: "Is it near the printer?", created_at: "" },
-      { id: 5, role: "santa", body: "Hot! You are burning up.", created_at: "" },
+      { id: 5, role: "santa", body: "🔥 Hot! You are burning up.", created_at: "" },
     ] satisfies DemoMsg[],
     "demo-santa": [
       { id: 1, role: "system", body: "The hunt has started. Good luck!", created_at: "" },
       { id: 2, role: "hunter", body: "Is it in a meeting room?", created_at: "" },
-      { id: 3, role: "santa", body: "Brrr. Ice cold. Turn around.", created_at: "" },
+      { id: 3, role: "santa", body: "❄️ Brrr. Ice cold. Turn around.", created_at: "" },
       { id: 4, role: "hunter", body: "Somewhere with coffee?", created_at: "" },
-      { id: 5, role: "santa", body: "Warm… keep going.", created_at: "" },
+      { id: 5, role: "santa", body: "☀️ Warm… keep going.", created_at: "" },
     ] satisfies DemoMsg[],
   },
 };
@@ -83,7 +83,8 @@ const demoData: DemoData = {
 type Step = {
   chapter: string;
   title: string;
-  lines: string[];
+  /** A function when the text depends on the event's settings. */
+  lines: string[] | ((ev: EventInfo) => string[]);
   tab: Tab;
   overlay?: "draw" | "scan";
   /** Where to scroll the phone to: a CSS selector, or "bottom". */
@@ -106,8 +107,15 @@ function st(ev: EventInfo, phase: EventInfo["phase"], o: {
 
 const allTasks = ["bought", "labeled", "printed", "at_tree"];
 const cluesDone = (t0: number): Partial<SantaJob> => ({ ...myClues, has_spot_photo: true, hidden_at: at(t0 - 60 * MIN), tasks: allTasks });
-const hunting = (t0: number, minutes: number, level: number) => ({
-  huntStart: t0 - minutes * MIN,
+/** When the hints open, in minutes from the start of the hunt. */
+const hintTimes = (ev: EventInfo) => ({ h2: ev.hint2_after_min ?? 15, h3: ev.hint3_after_min ?? 30 });
+/** The script is timed for hints at 15 and 30 min; this moves a minute onto the event's own schedule. */
+const onSchedule = (ev: EventInfo, minute: number) => {
+  const { h2, h3 } = hintTimes(ev);
+  return minute <= 15 ? (minute / 15) * h2 : h2 + ((minute - 15) / 15) * (h3 - h2);
+};
+const hunting = (ev: EventInfo, t0: number, minute: number, level: number) => ({
+  huntStart: t0 - onSchedule(ev, minute) * MIN,
   hunter: { ...santasClues, level, santa_ready: true },
   santa: { ...cluesDone(t0), hunter_level: level },
 });
@@ -150,29 +158,29 @@ const STEPS: Step[] = [
   },
   {
     chapter: "Party day: the hunt", title: "The hunt starts", tab: "gift",
-    lines: ["The host starts the hunt. Every riddle opens at the same moment.", `Read yours and go look for the card marked ${num(ME)}.`, "Hint 2 unlocks on a timer."],
-    state: (ev, t0) => st(ev, "hunting", hunting(t0, 3, 1)),
+    lines: (ev) => ["The host starts the hunt. Every riddle opens at the same moment.", `Read yours and go look for the card marked ${num(ME)}.`, `💡\u00a0Hint 2 opens at ${hintTimes(ev).h2} min, hint 3 at ${hintTimes(ev).h3} min. Both count from the start of the hunt.`],
+    state: (ev, t0) => st(ev, "hunting", hunting(ev, t0, 3, 1)),
   },
   {
     chapter: "Party day: the hunt", title: "Hints unlock, chat helps", tab: "gift", scroll: "section[aria-label^='Chat with']",
     lines: ["More hints open as time goes on.", "Stuck? Ask your Santa yes / no questions.", "Nobody sees a name: just “Secret Santa” and “Hunter”."],
-    state: (ev, t0) => st(ev, "hunting", hunting(t0, 17, 2)),
+    state: (ev, t0) => st(ev, "hunting", hunting(ev, t0, 17, 2)),
   },
   {
     chapter: "Party day: the hunt", title: `Meanwhile, help ${num(FOR)}`, tab: "hide", scroll: "section[aria-label^='Hunter']",
-    lines: [`You're a Santa too: watch ${num(FOR)} search.`, "Answer with Hot / Warm / Cold.", `Rescue shows ${num(FOR)} your photo of the spot.`],
-    state: (ev, t0) => st(ev, "hunting", hunting(t0, 17, 2)),
+    lines: [`You're a Santa too: watch ${num(FOR)} search.`, "They ask, you tap: 🔥\u00a0Hot = very close, ☀️\u00a0Warm = right direction, ❄️\u00a0Cold = wrong way.", `Rescue shows ${num(FOR)} your photo of the spot.`],
+    state: (ev, t0) => st(ev, "hunting", hunting(ev, t0, 17, 2)),
   },
   {
     chapter: "Party day: the hunt", title: "Found a card? Scan it", tab: "gift", overlay: "scan",
     lines: [`Card marked ${num(ME)}? Scan it in the app, or type the code under the QR.`, "Scan inside the app, not with the camera app.", "Not yours? Put it back exactly where it was."],
-    state: (ev, t0) => st(ev, "hunting", hunting(t0, 19, 2)),
+    state: (ev, t0) => st(ev, "hunting", hunting(ev, t0, 19, 2)),
   },
   {
     chapter: "Party day: the hunt", title: "Your private code", tab: "gift",
     lines: ["The app shows your private code.", "Your gift under the tree carries the same code on a sticker."],
     state: (ev, t0) => {
-      const s = hunting(t0, 20, 2);
+      const s = hunting(ev, t0, 20, 2);
       return st(ev, "hunting", { ...s, hunter: { ...s.hunter, found_at: at(t0 - 48_000), private_code: "MZ4Q8" } });
     },
   },
@@ -180,7 +188,7 @@ const STEPS: Step[] = [
     chapter: "At the tree", title: "Claim your gift", tab: "tree",
     lines: ["Find the gift with code MZ4Q8 under the tree.", "Type the code in and snap a photo: it goes on the big screen.", "Tap Check in."],
     state: (ev, t0) => {
-      const s = hunting(t0, 22, 2);
+      const s = hunting(ev, t0, 22, 2);
       return st(ev, "hunting", { ...s, hunter: { ...s.hunter, found_at: at(t0 - 2 * MIN), private_code: "MZ4Q8" } });
     },
   },
@@ -188,7 +196,7 @@ const STEPS: Step[] = [
     chapter: "At the tree", title: "It's yours! Say thanks", tab: "tree",
     lines: ["Your Santa stays a secret. Forever.", "Send an anonymous thank-you.", "Unbox it and add photos to the gift photo wall."],
     state: (ev, t0) => {
-      const s = hunting(t0, 25, 2);
+      const s = hunting(ev, t0, 25, 2);
       return st(ev, "hunting", { ...s, hunter: { ...s.hunter, found_at: at(t0 - 5 * MIN), private_code: "MZ4Q8", checked_in_at: at(t0) } });
     },
   },
@@ -288,7 +296,7 @@ export function DemoHunt({ ev, back }: { ev: EventInfo; back: { href: string; la
               <p className="font-serif text-lg font-bold text-gold lg:text-[clamp(22px,2.4vw,40px)]">Step {i}</p>
               <h1 className="font-serif text-[28px] font-bold leading-[1.05] lg:text-[clamp(40px,5vw,88px)]">{step.title}</h1>
               <ul className="flex flex-col gap-1.5 lg:gap-[1.6vh]">
-                {step.lines.map((l) => (
+                {(typeof step.lines === "function" ? step.lines(ev) : step.lines).map((l) => (
                   <li key={l} className="flex items-start gap-2.5 text-[15px] leading-snug lg:gap-4 lg:text-[clamp(20px,2vw,36px)]">
                     <span className="mt-[0.15em] flex h-[1.1em] w-[1.1em] shrink-0 items-center justify-center rounded-full bg-gold text-[#1b140a]"><Check size="0.7em" strokeWidth={3} aria-hidden="true" /></span>
                     {l}

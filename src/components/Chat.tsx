@@ -9,9 +9,9 @@ import { Icon } from "./ui";
 type Msg = { id: number; role: "santa" | "hunter" | "host" | "system"; body: string; created_at: string };
 
 const quick = [
-  { label: "Hot", text: "Hot! You are burning up.", icon: "flame" as const, color: "text-[#ff8a6a]" },
-  { label: "Warm", text: "Warm… keep going.", icon: "sun" as const, color: "text-gold" },
-  { label: "Cold", text: "Brrr. Ice cold. Turn around.", icon: "snow" as const, color: "text-[#9fd3ff]" },
+  { label: "Hot", text: "🔥 Hot! You are burning up.", emoji: "🔥" },
+  { label: "Warm", text: "☀️ Warm… keep going.", emoji: "☀️" },
+  { label: "Cold", text: "❄️ Brrr. Ice cold. Turn around.", emoji: "❄️" },
 ];
 
 /**
@@ -122,7 +122,7 @@ export function Chat({ threadId, as, otherLabel, meLabel, enabled, disabledText,
             <div className="flex gap-2">
               {quick.map((q) => (
                 <button key={q.label} onClick={() => send(q.text)} className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-cream/35 bg-cream/5 text-sm font-semibold hover:bg-cream/15">
-                  <Icon name={q.icon} size={18} className={q.color} />
+                  <span aria-hidden="true" className="text-lg leading-none">{q.emoji}</span>
                   {q.label}
                 </button>
               ))}

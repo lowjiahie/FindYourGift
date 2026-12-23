@@ -88,7 +88,7 @@ export function HideTab({ state, now, refresh, onSeen }: {
       {(phase === "hunting" || phase === "ended") && (
         <section className="flex flex-col gap-3">
           <h2 className="flex items-center gap-2 text-base font-bold"><MessageCircle size={18} className="text-gold" aria-hidden="true" /> Chat with <span className="secret">{R}</span></h2>
-          <p className="-mt-2 text-[13px] text-cream/70">You&apos;re &quot;Secret Santa&quot; to them. Tap Hot / Warm / Cold for quick clues.</p>
+          <p className="-mt-2 text-[13px] text-cream/70">You&apos;re &quot;Secret Santa&quot; to them. Tap a quick clue: 🔥&nbsp;Hot = very close, ☀️&nbsp;Warm = right direction, ❄️&nbsp;Cold = wrong way.</p>
           <Chat threadId={santa.thread_id} as="santa" otherLabel={`Hunter ${R}`} meLabel="You · as Secret Santa"
             enabled={phase === "hunting"} disabledText="Chat is closed." onSeen={onSeen} />
         </section>
@@ -351,6 +351,7 @@ function HideForm({ state, refresh, onSaved, onCancel }: { state: MyState; refre
 
       <section className="flex flex-col gap-3">
         <SectionTitle icon={Lightbulb} done={!!hint2.trim() && !!hint3.trim()}>Two backup hints</SectionTitle>
+        <p className="-mt-1 text-[13px] text-cream/70">💡 They open by themselves, {h2} min and {h3} min after the hunt starts.</p>
         <div className="flex flex-col gap-1.5">
           <label htmlFor="h2" className="flex items-center justify-between text-[13px] font-semibold">Hint 2 <Chip icon={Clock}>after {h2} min</Chip></label>
           <Field id="h2" maxLength={300} value={hint2} onChange={(e) => setHint2(e.target.value)} placeholder="e.g. It's near something that whistles." />

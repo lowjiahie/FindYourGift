@@ -166,7 +166,7 @@ function Ticker({ wall }: { wall: WallData }) {
     ...(wall.fastest ? [{ icon: Timer, text: `Fastest finder: ${first(wall.fastest.name)} · ${clock(wall.fastest.seconds)}` }] : []),
     { icon: Camera, text: "Stuck? Your Santa can reveal a photo of the spot" },
     { icon: Undo2, text: "Wrong card? Put it back exactly where you found it" },
-    { icon: Lightbulb, text: `Hint 2 opens at ${wall.event.hint2_after_min ?? 15} min, hint 3 at ${wall.event.hint3_after_min ?? 30} min` },
+    { icon: Lightbulb, text: `Hint 2 opens at ${wall.event.hint2_after_min ?? 15} min, hint 3 at ${wall.event.hint3_after_min ?? 30} min, from the start of the hunt` },
     { icon: Heart, text: "Got your gift? Thank your Santa in the Tree tab" },
   ];
   useEffect(() => {

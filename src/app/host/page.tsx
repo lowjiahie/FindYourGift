@@ -188,6 +188,12 @@ function Settings({ ev, onSaved, setMsg }: { ev: Ev; onSaved: () => void; setMsg
         <label className="flex flex-col gap-1 text-sm sm:col-span-2">Upload the hiding-spot photo by<input className={input} value={f.hide_by} onChange={(e) => setF({ ...f, hide_by: e.target.value })} placeholder="e.g. 22/12/2026" /></label>
         <label className="flex flex-col gap-1 text-sm">Hint 2 unlocks after (min)<input type="number" min={1} className={input} value={f.hint2_after_min} onChange={(e) => setF({ ...f, hint2_after_min: Number(e.target.value) })} /></label>
         <label className="flex flex-col gap-1 text-sm">Hint 3 unlocks after (min)<input type="number" min={1} className={input} value={f.hint3_after_min} onChange={(e) => setF({ ...f, hint3_after_min: Number(e.target.value) })} /></label>
+        <p className="text-[13px] opacity-75 sm:col-span-2">
+          💡 Both count from the start of the hunt.{" "}
+          {f.hint3_after_min > f.hint2_after_min
+            ? `Hint 2 opens at ${f.hint2_after_min} min, hint 3 at ${f.hint3_after_min} min (${f.hint3_after_min - f.hint2_after_min} min after hint 2).`
+            : "Hint 3 should be a bigger number than hint 2."}
+        </p>
       </div>
       <Button className="sm:w-auto sm:self-start">Save settings</Button>
     </form>

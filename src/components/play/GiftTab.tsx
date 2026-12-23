@@ -205,6 +205,7 @@ function Hints({ state, elapsed }: { state: MyState; elapsed: number }) {
             <span className="tabular-nums text-gold">{clock(Math.max(0, next.at - elapsed))}</span>
           </p>
           <div className="h-1.5 overflow-hidden rounded-full bg-cream/10"><div className="h-full rounded-full bg-gold transition-all duration-1000" style={{ width: `${pct}%` }} /></div>
+          <p className="text-[12px] text-cream/70">💡 Hint 2 opens at {timed[0].at / 60} min, hint 3 at {timed[1].at / 60} min, from the start of the hunt.</p>
         </div>
       )}
 
