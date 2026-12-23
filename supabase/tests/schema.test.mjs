@@ -292,6 +292,18 @@ check("wall has no santa names", !JSON.stringify(wall).includes("santa_id"));
 check("wall shows names but never numbers", !JSON.stringify([wall.recent, wall.gift_photos, wall.fastest]).includes('"number"'));
 const p2wall = (await as("p2@x.com", "select wall_data() w"))[0].w;
 check("wall marks only your own photos as mine", wall.recent[0].mine === false && p2wall.recent[0].mine === true && p2wall.gift_photos[0].mine === true);
+// the wall lists every photo, however many there are, so your own never drops off the end
+await db.exec("begin");
+await db.exec(`insert into participants(name,email) select 'Extra '||i, 'extra'||i||'@x.com' from generate_series(1,20) i`);
+await db.exec(`insert into assignments(santa_id,recipient_id,tag_code,private_code,checked_in_at,checkin_photo_path)
+  select a.id, b.id, 'EXTRA-'||b.email, 'E'||b.email, now() + interval '1 hour', 'extra/'||b.email
+    from (select id, row_number() over (order by email) n from participants where email like 'extra%') a
+    join (select id, email, row_number() over (order by email) n from participants where email like 'extra%') b on b.n = a.n % 20 + 1`);
+await db.exec("insert into gift_photos(participant_id,path,created_at) select p.id, 'extra/'||p.email||i, now() + interval '1 hour' from participants p, generate_series(1,5) i where p.email like 'extra%'");
+const full = (await as("p2@x.com", "select wall_data() w"))[0].w;
+check("wall lists every check-in and unboxing photo", full.recent.length === 21 && full.gift_photos.length === 101);
+check("your own older photos stay on the wall", full.recent.at(-1).mine && full.recent.at(-1).photo === ownCheckinPhoto && full.gift_photos.at(-1).photo === giftPath);
+await db.exec("rollback");
 await expectErr("uninvited account cannot read populated wall", as("stranger@x.com", "select wall_data()"));
 const santaOfP2 = (await db.query("select p.email from assignments a join participants p on p.id=a.santa_id join participants r on r.id=a.recipient_id where r.email='p2@x.com'")).rows[0].email;
 const sSt = (await as(santaOfP2, "select my_state() s"))[0].s;

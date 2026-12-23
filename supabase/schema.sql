@@ -480,6 +480,7 @@ begin
     'checked_in', (select count(*) from assignments where checked_in_at is not null),
     -- Santas tick "gift under the tree" themselves; the wish tree shows how many have.
     'at_tree', (select count(*) from assignments where 'at_tree' = any(tasks)),
+    -- Every check-in and every unboxing photo, not just the newest: players browse them all.
     'recent', coalesce((
       select jsonb_agg(x order by x.checked_in_at desc) from (
         -- Names only, never numbers: a Santa knows their hunter's number, so name + number
@@ -489,12 +490,12 @@ begin
                extract(epoch from (a.found_at - e.hunt_started_at))::int as seconds
           from assignments a join participants p on p.id = a.recipient_id
          where a.checked_in_at is not null
-         order by a.checked_in_at desc limit 12) x), '[]'::jsonb),
+         order by a.checked_in_at desc) x), '[]'::jsonb),
     'gift_photos', coalesce((
       select jsonb_agg(x order by x.created_at desc) from (
         select g.id, p.name, p.user_id is not distinct from auth.uid() as mine, g.path as photo, g.created_at
           from gift_photos g join participants p on p.id = g.participant_id
-         order by g.created_at desc limit 60) x), '[]'::jsonb),
+         order by g.created_at desc) x), '[]'::jsonb),
     'fastest', (
       select jsonb_build_object('name', p.name,
                                 'seconds', extract(epoch from (a.found_at - e.hunt_started_at))::int)

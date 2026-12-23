@@ -28,7 +28,7 @@ export function TreeTab({ state, wall, refresh, go }: {
       <PhotoGrid wall={wall} eventName={state.event.name} />
     </>
   );
-  if (hunter?.found_at) return <CheckIn refresh={refresh} myNumber={me?.number ?? null} privateCode={hunter.private_code} />;
+  if (hunter?.found_at) return <CheckIn wall={wall} eventName={state.event.name} refresh={refresh} myNumber={me?.number ?? null} privateCode={hunter.private_code} />;
 
   const total = wall?.total ?? 0;
   const claimed = wall?.checked_in ?? 0;
@@ -87,7 +87,9 @@ function TreeHero({ title }: { title: string }) {
   );
 }
 
-function CheckIn({ refresh, myNumber, privateCode }: { refresh: () => Promise<void>; myNumber: number | null; privateCode: string | null }) {
+function CheckIn({ wall, eventName, refresh, myNumber, privateCode }: {
+  wall: WallData | null; eventName: string; refresh: () => Promise<void>; myNumber: number | null; privateCode: string | null;
+}) {
   const [code, setCode] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -129,54 +131,57 @@ function CheckIn({ refresh, myNumber, privateCode }: { refresh: () => Promise<vo
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4">
-      <header className="flex items-center gap-4">
-        <span className="bob flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gold text-[#1b140a] shadow-lg"><TreePine size={32} aria-hidden="true" /></span>
-        <div>
-          <p className="text-sm font-semibold text-gold">Claim gift <span className="secret">{num(myNumber)}</span></p>
-          <h1 className="font-serif text-3xl font-bold leading-tight">Check in at the tree</h1>
-        </div>
-      </header>
+    <>
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <header className="flex items-center gap-4">
+          <span className="bob flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gold text-[#1b140a] shadow-lg"><TreePine size={32} aria-hidden="true" /></span>
+          <div>
+            <p className="text-sm font-semibold text-gold">Claim gift <span className="secret">{num(myNumber)}</span></p>
+            <h1 className="font-serif text-3xl font-bold leading-tight">Check in at the tree</h1>
+          </div>
+        </header>
 
-      <Step n={1} done={codeOk} icon={Gift} title="Find your gift">
-        <p className="text-[13px] text-cream/70">Find the gift with this private code at the tree.</p>
-        <PrivateCode code={privateCode} />
-      </Step>
+        <Step n={1} done={codeOk} icon={Gift} title="Find your gift">
+          <p className="text-[13px] text-cream/70">Find the gift with this private code at the tree.</p>
+          <PrivateCode code={privateCode} />
+        </Step>
 
-      <Step n={2} done={codeOk} icon={KeyRound} title="Type the private code in">
-        <div className={`sticky-note -rotate-1 px-4 pb-3 pt-5 ${wrong ? "wiggle" : ""}`}>
-          <label htmlFor="giftcode" className="mb-1 block text-center text-[11px] font-bold uppercase tracking-widest text-[#6b5a10]">Code on the sticky note</label>
-          <input id="giftcode" value={code} onChange={(e) => { setCode(e.target.value.toUpperCase()); setErr(null); }} maxLength={8}
-            autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="·····"
-            className="w-full bg-transparent text-center font-mono text-4xl font-bold tracking-[0.3em] text-sticky-ink placeholder:text-sticky-ink/40 focus-visible:outline-none" />
-        </div>
-        {codeOk && <p className="pop flex items-center justify-center gap-1.5 text-sm font-semibold text-gold"><Check size={16} aria-hidden="true" /> That&apos;s your gift!</p>}
-        {wrong && <p role="alert" className="text-center text-sm font-semibold text-[#ffc2cc]">Not a match. Is this the right gift?</p>}
-      </Step>
+        <Step n={2} done={codeOk} icon={KeyRound} title="Type the private code in">
+          <div className={`sticky-note -rotate-1 px-4 pb-3 pt-5 ${wrong ? "wiggle" : ""}`}>
+            <label htmlFor="giftcode" className="mb-1 block text-center text-[11px] font-bold uppercase tracking-widest text-[#6b5a10]">Code on the sticky note</label>
+            <input id="giftcode" value={code} onChange={(e) => { setCode(e.target.value.toUpperCase()); setErr(null); }} maxLength={8}
+              autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="·····"
+              className="w-full bg-transparent text-center font-mono text-4xl font-bold tracking-[0.3em] text-sticky-ink placeholder:text-sticky-ink/40 focus-visible:outline-none" />
+          </div>
+          {codeOk && <p className="pop flex items-center justify-center gap-1.5 text-sm font-semibold text-gold"><Check size={16} aria-hidden="true" /> That&apos;s your gift!</p>}
+          {wrong && <p role="alert" className="text-center text-sm font-semibold text-[#ffc2cc]">Not a match. Is this the right gift?</p>}
+        </Step>
 
-      <Step n={3} done={!!photo} icon={Camera} title="Snap a photo">
-        <label className="relative flex min-h-[120px] cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border-2 border-dashed border-cream/30 px-4 py-5 font-semibold hover:bg-cream/5">
-          {preview ? (
-            // eslint-disable-next-line @next/next/no-img-element -- local preview blob
-            <img src={preview} alt="Your check-in photo" className="pop max-h-56 w-full rounded-xl object-cover" />
-          ) : (
-            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-cream/10 text-gold"><Camera size={26} aria-hidden="true" /></span>
-          )}
-          <span>{photo ? "Retake" : "You, the gift, the tree"}</span>
-          <input type="file" accept="image/*" capture="user" className="sr-only" onChange={(e) => pick(e.target.files?.[0] ?? null)} />
-        </label>
-        <label className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-cream/30 px-4 py-2.5 text-sm font-semibold hover:bg-cream/5 focus-within:ring-2 focus-within:ring-gold">
-          <ImageIcon size={18} className="text-gold" aria-hidden="true" /> Choose from gallery
-          <input type="file" accept="image/*" className="sr-only" onChange={(e) => pick(e.target.files?.[0] ?? null)} />
-        </label>
-        <p className="text-center text-[12px] text-cream/60">It goes on the big screen. No camera? You can skip it.</p>
-      </Step>
+        <Step n={3} done={!!photo} icon={Camera} title="Snap a photo">
+          <label className="relative flex min-h-[120px] cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border-2 border-dashed border-cream/30 px-4 py-5 font-semibold hover:bg-cream/5">
+            {preview ? (
+              // eslint-disable-next-line @next/next/no-img-element -- local preview blob
+              <img src={preview} alt="Your check-in photo" className="pop max-h-56 w-full rounded-xl object-cover" />
+            ) : (
+              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-cream/10 text-gold"><Camera size={26} aria-hidden="true" /></span>
+            )}
+            <span>{photo ? "Retake" : "You, the gift, the tree"}</span>
+            <input type="file" accept="image/*" capture="user" className="sr-only" onChange={(e) => pick(e.target.files?.[0] ?? null)} />
+          </label>
+          <label className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-cream/30 px-4 py-2.5 text-sm font-semibold hover:bg-cream/5 focus-within:ring-2 focus-within:ring-gold">
+            <ImageIcon size={18} className="text-gold" aria-hidden="true" /> Choose from gallery
+            <input type="file" accept="image/*" className="sr-only" onChange={(e) => pick(e.target.files?.[0] ?? null)} />
+          </label>
+          <p className="text-center text-[12px] text-cream/60">It goes on the big screen. No camera? You can skip it.</p>
+        </Step>
 
-      {err && <Notice tone="error">{err}</Notice>}
-      <Button disabled={busy || !codeOk} className={codeOk ? "glow" : ""}>
-        <Sparkles size={18} aria-hidden="true" /> {busy ? "Checking in…" : "Check in"}
-      </Button>
-    </form>
+        {err && <Notice tone="error">{err}</Notice>}
+        <Button disabled={busy || !codeOk} className={codeOk ? "glow" : ""}>
+          <Sparkles size={18} aria-hidden="true" /> {busy ? "Checking in…" : "Check in"}
+        </Button>
+      </form>
+      <PhotoGrid wall={wall} eventName={eventName} />
+    </>
   );
 }
 
@@ -242,13 +247,14 @@ function Done({ state, wall, refresh, go }: { state: MyState; wall: WallData | n
         <Button variant="ghost" onClick={() => go("hide")}>Check on Hunter <span className="secret">{num(state.santa.recipient_number)}</span> <ArrowRight size={18} aria-hidden="true" /></Button>
       )}
       <UnboxPhotos wall={wall} refresh={refresh} />
+      <MyPhotos wall={wall} eventName={state.event.name} />
       <WishTree wall={wall} />
       <PhotoGrid wall={wall} eventName={state.event.name} />
     </>
   );
 }
 
-type WallItem = { key: string; name: string; mine: boolean; url: string | null };
+type WallItem = { key: string; name: string; mine: boolean; url: string | null; caption: string };
 
 /** Polaroid wall: tap a photo to see it big, download it, or dress up your own. */
 function Polaroids({ title, icon: Icon, items, empty, eventName }: {
@@ -257,22 +263,24 @@ function Polaroids({ title, icon: Icon, items, empty, eventName }: {
   const [open, setOpen] = useState<WallItem | null>(null);
   return (
     <section className="flex flex-col gap-3" aria-label={title}>
-      <h2 className="flex items-center gap-2 font-bold"><Icon size={18} className="text-gold" aria-hidden="true" /> {title}</h2>
+      <h2 className="flex items-center gap-2 font-bold"><Icon size={18} className="text-gold" aria-hidden="true" /> {title}
+        {items.length > 0 && <span className="ml-auto rounded-full bg-cream/10 px-2.5 py-0.5 text-[13px] font-semibold tabular-nums text-cream/80">{items.length}</span>}
+      </h2>
       {items.length === 0 ? (
         <p className="flex items-center gap-2 text-sm text-cream/70"><Camera size={16} aria-hidden="true" /> {empty}</p>
       ) : (
         <div className="grid grid-cols-3 gap-2.5">
           {items.map((r, i) => (
-            <button key={r.key} type="button" disabled={!r.url} onClick={() => setOpen(r)} aria-label={`Open ${r.name}'s photo`}
+            <button key={r.key} type="button" disabled={!r.url} onClick={() => setOpen(r)} aria-label={r.mine ? `Open your photo: ${r.caption}` : `Open ${r.name}'s photo`}
               className="pop flex flex-col gap-1 rounded-md bg-cream p-1.5 pb-1 text-center text-sticky-ink shadow-lg"
-              style={{ rotate: `${[-3, 2, -1.5, 2.5, -2, 1][i % 6]}deg`, animationDelay: `${i * 0.06}s`, animationFillMode: "both" }}>
+              style={{ rotate: `${[-3, 2, -1.5, 2.5, -2, 1][i % 6]}deg`, animationDelay: `${Math.min(i, 12) * 0.06}s`, animationFillMode: "both" }}>
               {r.url ? (
                 // eslint-disable-next-line @next/next/no-img-element -- Supabase public URL
-                <img src={r.url} alt="" className="aspect-square w-full rounded object-cover" />
+                <img src={r.url} alt="" loading="lazy" decoding="async" className="aspect-square w-full rounded object-cover" />
               ) : (
                 <span className="flex aspect-square w-full items-center justify-center rounded bg-pine-light text-cream"><Gift size={30} aria-hidden="true" /></span>
               )}
-              <span className="font-hand text-lg leading-none">{r.name.split(" ")[0]}</span>
+              <span className="font-hand text-lg leading-none">{r.caption}</span>
             </button>
           ))}
         </div>
@@ -285,11 +293,32 @@ function Polaroids({ title, icon: Icon, items, empty, eventName }: {
   );
 }
 
-/** The check-in wall and the unboxing (gift) wall, kept apart. */
+function wallItems(wall: WallData): { checkins: WallItem[]; gifts: WallItem[] } {
+  const caption = (r: { name: string; mine: boolean }) => (r.mine ? "You" : r.name.split(" ")[0]);
+  return {
+    checkins: wall.recent.map((r) => ({ key: `c${r.name}-${r.checked_in_at}`, name: r.name, mine: r.mine, url: checkinPhotoUrl(r.photo), caption: caption(r) })),
+    gifts: (wall.gift_photos ?? []).map((g) => ({ key: `g${g.id}`, name: g.name, mine: g.mine, url: giftPhotoUrl(g.photo), caption: caption(g) })),
+  };
+}
+
+/**
+ * Everything this player put on the walls: their check-in photo and their unboxing photos.
+ * The hiding-spot photo stays on the Hide tab, so showing this screen around spoils nothing.
+ */
+function MyPhotos({ wall, eventName }: { wall: WallData | null; eventName: string }) {
+  if (!wall) return null;
+  const { checkins, gifts } = wallItems(wall);
+  const mine = [
+    ...checkins.filter((c) => c.mine && c.url).map((c) => ({ ...c, caption: "At the tree" })),
+    ...gifts.filter((g) => g.mine).map((g) => ({ ...g, caption: "Unboxed" })),
+  ];
+  return <Polaroids title="My photos" icon={ImageIcon} items={mine} empty="Photos you upload will show up here." eventName={eventName} />;
+}
+
+/** The check-in wall and the unboxing (gift) wall, kept apart. Every photo, newest first. */
 function PhotoGrid({ wall, eventName }: { wall: WallData | null; eventName: string }) {
   if (!wall) return null;
-  const checkins: WallItem[] = wall.recent.map((r) => ({ key: `c${r.name}-${r.checked_in_at}`, name: r.name, mine: r.mine, url: checkinPhotoUrl(r.photo) }));
-  const gifts: WallItem[] = (wall.gift_photos ?? []).map((g) => ({ key: `g${g.id}`, name: g.name, mine: g.mine, url: giftPhotoUrl(g.photo) }));
+  const { checkins, gifts } = wallItems(wall);
   return (
     <>
       <Polaroids title="Check-in wall" icon={TreePine} items={checkins} empty="Check-in photos will pop up here." eventName={eventName} />

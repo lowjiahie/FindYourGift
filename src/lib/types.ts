@@ -69,10 +69,11 @@ export type WallData = {
   checked_in: number;
   /** Gifts their Santa has ticked as under the tree. */
   at_tree?: number;
+  /** Every check-in, newest first. */
   recent: { name: string; mine: boolean; checked_in_at: string; photo: string | null; thanks: string | null; seconds: number | null }[];
   fastest: { name: string; seconds: number } | null;
   most_clues: { hunter_number: number; count: number } | null;
-  /** Unboxing photos, newest first. */
+  /** Every unboxing photo, newest first. */
   gift_photos?: { id: number; name: string; mine: boolean; photo: string; created_at: string }[];
 };
 
